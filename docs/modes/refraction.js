@@ -8,8 +8,8 @@ function resumeAvailable(){try{return !!localStorage.getItem(storageKey);}catch{
 $('resume').hidden=!resumeAvailable();
 function store(){if(!game)return;try{localStorage.setItem(storageKey,JSON.stringify(game.serialize()));}catch{}}
 function queueStore(){clearTimeout(saveTimer);saveTimer=setTimeout(store,180);}
-function readCase(){const truth={};for(const e of eyes){truth[e]={s:+$(e+'-s').value,c:+$(e+'-c').value,a:+$(e+'-a').value};}return {truth,seed:+$('case-seed').value,variability:$('variability').value,wdCm:+$('initial-wd').value};}
-$('randomize').onclick=()=>{const seed=crypto.getRandomValues(new Uint32Array(1))[0]%99999999+1;$('case-seed').value=seed;const data=randomCase(seed);for(const e of eyes)for(const k of ['s','c','a'])$(e+'-'+k).value=data[e][k];};
+function readCase(){const truth={};for(const e of eyes){truth[e]={s:+$(e+'-s').value,c:+$(e+'-c').value,a:+$(e+'-a').value};}const bcva={OD:+$('OD-bcva').value,OS:+$('OS-bcva').value};return {truth,bcva,seed:+$('case-seed').value,variability:$('variability').value,wdCm:+$('initial-wd').value};}
+$('randomize').onclick=()=>{const seed=crypto.getRandomValues(new Uint32Array(1))[0]%99999999+1;$('case-seed').value=seed;const data=randomCase(seed);for(const e of eyes){for(const k of ['s','c','a'])$(e+'-'+k).value=data[e][k];$(e+'-bcva').value=data.bcva[e].toFixed(1);}};
 $('case-form').onsubmit=e=>{e.preventDefault();try{mount(new Practice(readCase()));store();}catch(err){$('setup-error').textContent=err.message;}};
 $('resume').onclick=()=>{try{mount(Practice.restore(JSON.parse(localStorage.getItem(storageKey))));}catch(err){$('setup-error').textContent='無法恢復：'+err.message;}};
 $('new-case').onclick=()=>{clearTranscript();store();unsubscribe?.();ret?.stop();face?.destroy();$('practice').hidden=true;$('setup').hidden=false;$('new-case').hidden=true;$('resume').hidden=!resumeAvailable();};

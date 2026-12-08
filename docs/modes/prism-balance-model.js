@@ -30,7 +30,7 @@ P.verticalOrder=function(){const v=this.viewState();if(v.mode!=='diplopia'||!v.v
 P.binocularBias=function(e){if(!this.balanceBiasCache){const u=rng(this.seed*31+977),b={OD:0,OS:0};if(this.variability!=='ideal'&&u()<.65){b[u()<.5?'OD':'OS']=u()<.5?.25:-.25;}this.balanceBiasCache=b;}return this.balanceBiasCache[e];};
 P.binocularResidual=function(e,lens=this.lens(e)){const r=O.subVec(this.effective(e,lens),O.toVec(this.truth[e]));return {...r,M:r.M-this.binocularBias(e)};};
 P.binocularBlur=function(e,lens=this.lens(e)){const r=this.binocularResidual(e,lens);return Math.hypot(r.M<0?r.M*.1:r.M,r.J0,r.J45);};
-P.binocularEyeVA=function(e,lens=this.lens(e)){return 1.2*Math.pow(10,-Math.max(0,this.binocularBlur(e,lens)-.08)*.65);};
+P.binocularEyeVA=function(e,lens=this.lens(e)){return this.vaCap(e)*Math.pow(10,-Math.max(0,this.binocularBlur(e,lens)-.08)*.65);};
 const rows=[.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.2],row=v=>rows.filter(x=>x<=v+1e-6).at(-1)||.05,fmt=v=>v<.1?v.toFixed(2):v.toFixed(1);
 P.binocularVA=function(lensOD=this.lens('OD'),lensOS=this.lens('OS')){return row(Math.max(this.binocularEyeVA('OD',lensOD),this.binocularEyeVA('OS',lensOS)));};
 P.dominantEye=function(){if(!this.dominant){const u=rng(this.seed*13+71);this.dominant=u()<.7?'OD':'OS';}return this.dominant;};
