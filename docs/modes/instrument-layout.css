@@ -1,1 +1,9 @@
 .pface{background:radial-gradient(ellipse at 50% 30%,#56615d,#1c2d31 80%)}.workflow{min-width:0;max-width:100%}.jcc-assembly [data-k=jccarm]{touch-action:none}.hardware-grid input[type=number]{min-width:0}#instrument-host .pface{padding:5px}.lens-strip{white-space:pre-line}@media(max-width:760px){.workflow{width:100%}.workflow ol{width:100%;max-width:100%}.instrument-area,.patient-side{max-width:100%;width:100%;min-width:0}.panel{min-width:0}.retino-hand{flex-wrap:wrap}}
+
+/* 2026-12-08 direct ops: on phones the zoom dialog shows the instrument at ~2x; swipe the body (not a knob) or use the pan buttons. */
+.pface [data-k=eyesel],.pface [data-k=aperture],.pface [data-k=lock],.pface [data-k=jccsearch],.pface [data-k=jcc]{-webkit-tap-highlight-color:transparent}
+#zoom-dialog .zoom-pan{display:none;gap:6px}
+@media(max-width:760px){#zoom-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:8px;box-sizing:border-box;overscroll-behavior:contain}
+#zoom-dialog .zoom-pan{display:flex;flex-wrap:wrap;width:100%;margin-top:6px}#zoom-dialog .zoom-pan button{flex:1;min-height:44px}
+#zoom-host{margin-top:6px}#zoom-host .pface{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;padding:2px}
+#zoom-host .pfinner{width:210%}#close-zoom{min-height:44px;min-width:64px}}

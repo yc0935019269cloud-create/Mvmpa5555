@@ -12,7 +12,8 @@ const KNOBS = {
   fine: { stepDeg: 22, sign: -1, apply: (g, e, d) => g.stepSph(e, d * 0.25) },
   cyl: { stepDeg: 18, sign: -1, apply: (g, e, d) => g.stepCyl(e, d * 0.25) }, // 順時針 = 多一格負散光
   axis: { stepDeg: 10, sign: 1, apply: (g, e, d) => g.stepAxis(e, d * 5) },
-  axisring: { stepDeg: 10, sign: -1, apply: (g, e, d) => g.stepAxis(e, d * 5) },
+  // 拖曳每格 5°;點左／右半邊 = ±1° 微調(自訂答案可能不是 5 的倍數)
+  axisring: { stepDeg: 10, sign: -1, apply: (g, e, d) => g.stepAxis(e, d * 5), tapApply: (g, e, d) => g.stepAxis(e, d) },
   pd: { stepDeg: 14, sign: 1, apply: (g, e, d) => g.setPD(g.phoro.pd + d) },
   level: { stepDeg: 20, sign: 1, apply: (g, e, d) => g.setLevel(g.phoro.level + d * 0.5) },
   vertex: { stepDeg: 30, sign: 1, apply: () => {} },
@@ -27,6 +28,11 @@ const TAPS = {
   },
   jccflip: (g, e) => { if (g.activeEye === e) g.flipJcc(); },
   nearfar: (g) => { g.nearPD = !g.nearPD; g.emit(); },
+  // 以下圖面元件只在 2D 練習模式的 SVG 出現;舊版沒有這些方法時不動作
+  eyesel: (g, e) => g.faceSelectEye?.(e),
+  aperture: (g) => g.setAperture?.(!g.phoro.aperture),
+  lock: (g) => { g.phoro.locked = !g.phoro.locked; g.emit(); },
+  jccsearch: (g, e) => { if (g.activeEye === e) g.cycleJccSearch?.(); },
 };
 
 export const faces = new Set();
@@ -128,7 +134,8 @@ export class PhoropterFace {
       const d = this.drag;
       if (!d) return;
       const kn = KNOBS[d.k];
-      if (!kn) return;
+      // 點擊型元件:手指移開超過 7px 就當作取消,避免誤觸
+      if (!kn) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 7) d.moved = true; return; }
       let a = Math.atan2(e.clientY - d.cy, e.clientX - d.cx);
       let da = ((a - d.last) * 180) / Math.PI;
       if (da > 180) da -= 360; if (da < -180) da += 360;
@@ -155,7 +162,7 @@ export class PhoropterFace {
           const dir = (KNOBS[d.k].tap === 'y' ? e.clientY <= d.cy : e.clientX >= d.cx) ? 1 : -1; // 右半邊(輪緣:上半)= 增加
           // 把「值增加」換算成旋鈕的 apply 方向
           const kn = KNOBS[d.k];
-          kn.apply(this.game, d.eye, dir * (['cyl'].includes(d.k) ? -1 : 1) * (d.k === 'aux' ? 1 : 1));
+          (kn.tapApply || kn.apply)(this.game, d.eye, dir * (['cyl'].includes(d.k) ? -1 : 1) * (d.k === 'aux' ? 1 : 1));
         }
       }
       this.game.emit(); // 拖曳期間略過的畫面更新,放開後補上

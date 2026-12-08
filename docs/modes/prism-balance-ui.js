@@ -18,7 +18,7 @@ function renderChart(game,chart){if(!handles(game))return false;const v=game.vie
  return true;}
 function prismRow(e,axis){const p=g().prismOf(e),val=p[axis],dirs=axis==='v'?['BU','BD']:['BI','BO'],cur=val?(axis==='v'?(val>0?'BU':'BD'):(val>0?'BO':'BI')):uiDir[e][axis];
  return `<div class="prism-row"><div class="seg" role="group" aria-label="${e} ${axis==='v'?'垂直':'水平'}基底方向">${dirs.map(d=>`<button data-pdir="${d}" data-eye="${e}" aria-pressed="${d===cur}">${d}</button>`).join('')}</div><button data-pstep="-1" data-axis="${axis}" data-eye="${e}" aria-label="${e} ${cur} 減少">−</button><output>${Math.abs(val)}Δ</output><button data-pstep="1" data-axis="${axis}" data-eye="${e}" aria-label="${e} ${cur} 增加">＋</button></div>`;}
-function render(){const game=g();if(!game)return;
+function render(){const game=g();if(!game)return;if(game.balanceAutoOpen?.())return;// say() re-emits and re-renders
  $('prism-controls').innerHTML=eyes.map(e=>`<div class="prism-eye"><strong>${e==='OD'?'右眼 OD':'左眼 OS'}</strong>${prismRow(e,'v')}${prismRow(e,'h')}</div>`).join('')+'<div class="prism-actions"><button data-prism-act="preset">OD 3Δ BU／OS 3Δ BD</button><button data-prism-act="clear">移開全部稜鏡</button></div>';
  const B=game.balance,ready=game.balanceReady();let h='';
  if(!B){h=`<p class="pb-intro">${esc(game.balanceIntro())}</p><div class="pb-grid"><button data-pb="start-vpd" ${ready?'':'disabled'}>垂直稜鏡分離法</button><button data-pb="start-pdd" ${ready?'':'disabled'}>紅綠視標稜鏡分離法</button></div>`;}

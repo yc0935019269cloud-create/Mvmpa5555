@@ -48,6 +48,10 @@ P.cancelBalance=function(){this.balance=null;this.say('已離開雙眼平衡。�
 P.openBothEyes=function(){for(const e of eyes){this.phoro.occ[e]=false;if(this.phoro[e].aux==='OC'||this.phoro[e].aux==='PH'||this.phoro[e].aux==='RG')this.phoro[e].aux='O';}this.phoro.aperture=true;};
 P.balOpen=function(){const B=this.balance;if(!B)return;this.openBothEyes();if(B.method==='vpd'){if(B.opened)return this.say('已經霧視過；再加會過度霧視。');for(const e of eyes)this.phoro[e].s=clamp(q(this.phoro[e].s+1),-20,20);B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};return this.say('驗光師：「請兩眼都張開。」雙眼打開，兩眼各加 +1.00D 霧視。');}
  B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};return this.say('驗光師：「請兩眼都張開，看紅綠視標。」雙眼打開、不霧視，給最佳視力上一行大小的紅綠視標。');};
+// The same "open both eyes (+1.00D fog for VPD)" done by hand on the instrument drawing counts as balOpen.
+P.balanceAutoOpen=function(){const B=this.balance;if(!B||B.opened)return false;if(!this.phoro.aperture||!eyes.every(e=>!this.phoro.occ[e]&&!['OC','PH','RG'].includes(this.phoro[e].aux)))return false;
+ if(B.method==='vpd'&&!eyes.every(e=>this.lens(e).s>=B.start[e].s+1-1e-6))return false;B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};
+ this.say(B.method==='vpd'?'已在儀器上雙眼打開並各加 +1.00D 霧視。':'已在儀器上雙眼打開。');return true;};
 P.balCheck07=function(){const B=this.balance;if(!B||B.method!=='vpd')return;if(!B.opened)return this.say('請先雙眼打開並加 +1.00D 霧視。');B.checked07=true;const v=Math.max(...eyes.map(e=>this.binocularEyeVA(e)));
  // The shared VA curve puts +1.00D fog near 0.3; the course expects the 0.7 line to be blurred but still
  // legible at that fog, so legibility of this one line is judged from ~0.25 upward.
