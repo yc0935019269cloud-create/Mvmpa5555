@@ -42,6 +42,13 @@ function plateSVG(model){const c=get(model.chart),[x,y,w,h]=c.box;let mask='';co
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 270" role="img" aria-label="${model.lamp&&model.power?c.name:'投影燈已熄滅'}"><rect width="330" height="270" fill="${model.lamp&&model.power?((c.round||model.mask!=='open')?'#000':'#fff'):'#121619'}"/>${model.lamp&&model.power?mask+circle+`<g ${mask?'mask="url(#mask-aperture)"':''} ${c.round?'clip-path="url(#round-plate)"':''}><svg width="330" height="270" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="xMidYMid meet"><image href="assets/acp8-chart-source.svg" width="595.276" height="841.89"/></svg>${rg}</g>`:''}</svg>`;
 }
 globalThis.ACP8Plate=plateSVG;
+// Two-window link, protocol v1. remote -> screen: {v,from,seq,type:'press'|'power'|'begin-programming'|'hello'|'bye',...}; screen -> remote: {v,type:'state',ack,state}|{v,type:'busy',to}|{v,type:'closed'}.
+// The screen owns all state and only accepts whitelisted keys; the transport is swappable (stage 0 uses BroadcastChannel, same browser only).
+const LINK_VERSION=1,LINK_KEYS=new Set([...CHARTS.map(c=>'chart:'+c.id),'open','horizontal','vertical','single','left','right','up','down','rg','program-next','program-prev','program','reset','light']);
+function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='power')return typeof m.resetHeld==='boolean';return ['begin-programming','hello','bye'].includes(m.type);}
+function stateMessage(model,ack=null){return {v:LINK_VERSION,type:'state',ack,state:{chart:model.chart,name:get(model.chart).name,mask:model.mask,row:model.row,col:model.col,rg:model.rg,power:model.power,lamp:model.lamp,program:model.program,step:model.step,steps:model.programs[model.program].length,editing:model.editing,armed:model.armed,message:model.message}};}
+function broadcastTransport(code){if(typeof BroadcastChannel!=='function')return null;const ch=new BroadcastChannel('clinic.acp8.remote.v1.'+code),t={kind:'BroadcastChannel',onmessage:null,send(m){try{ch.postMessage(m);}catch{}},close(){ch.close();}};ch.onmessage=e=>t.onmessage?.(e.data);return t;}
+globalThis.ACP8Link={version:LINK_VERSION,keys:LINK_KEYS,validCommand,stateMessage,transports:{broadcast:broadcastTransport}};
 if(typeof document==='undefined')return;
 const $=id=>document.getElementById(id);let stored;try{stored=JSON.parse(localStorage.getItem('clinic.acp8.programs.v1'));}catch{}const model=new ACP8(stored);globalThis.remoteModel=model;
 const chartKeys=[1,2,3,5,6,7,4,8,27,28,29,30,23,24,25,26,19,20,21,22,9,14,11,10,12,13,15,16,'program-prev','program-next',17,18,'open','reset','up','light','horizontal','left',null,'right','single','rg','down','program'];
@@ -55,19 +62,57 @@ chartKeys.forEach((key,i)=>{if(!key)return;const row=Math.floor(i/4),col=i%4,cx=
 svg+='</svg>';$('remote-host').innerHTML=svg;
 let resetHeld=false;
 function save(){try{localStorage.setItem('clinic.acp8.programs.v1',JSON.stringify({version:1,programs:model.programs}));}catch{model.message+='（此瀏覽器無法儲存，請匯出程序）';}}
-function render(){ $('projector-screen').innerHTML=plateSVG(model);$('chart-name').textContent=get(model.chart).name;$('remote-message').textContent=model.message;$('remote-state').textContent=`電源 ${model.power?'ON':'OFF'} · 燈 ${model.lamp?'ON':'OFF'} · P${model.program+1} ${model.step<0?'待開始':`${model.step+1}/${model.programs[model.program].length}`} · ${model.editing?'編程中':model.armed?'編程待命':'操作中'}\n遮罩 ${model.mask} · R/G ${model.rg?'ON':'OFF'}`;$('main-power').textContent='投影機主電源 '+(model.power?'ON':'OFF');$('main-power').setAttribute('aria-pressed',model.power);save();}
+// role: none = standalone (unchanged), screen = projector only, remote = remote only; both linked windows share one pairing code.
+const params=new URLSearchParams(location.search),role=['screen','remote'].includes(params.get('role'))?params.get('role'):'solo';let link=null,ack=null,peer=null;
+function display(s){$('chart-name').textContent=s.name;$('remote-message').textContent=s.message;$('remote-state').textContent=`電源 ${s.power?'ON':'OFF'} · 燈 ${s.lamp?'ON':'OFF'} · P${s.program+1} ${s.step<0?'待開始':`${s.step+1}/${s.steps}`} · ${s.editing?'編程中':s.armed?'編程待命':'操作中'}\n遮罩 ${s.mask} · R/G ${s.rg?'ON':'OFF'}`;$('main-power').textContent='投影機主電源 '+(s.power?'ON':'OFF');$('main-power').setAttribute('aria-pressed',s.power);}
+function render(){if(role==='remote')return;$('projector-screen').innerHTML=plateSVG(model);display(stateMessage(model).state);save();if(role==='screen')link?.send({...stateMessage(model,ack),peer});}
 let audio;function beep(n=1){try{audio??=new AudioContext();audio.resume();for(let i=0;i<n;i++){const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+i*.15;osc.frequency.value=1800;gain.gain.setValueAtTime(.025,t);gain.gain.exponentialRampToValueAtTime(.001,t+.07);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+.08);}}catch{}}
-function press(key){const armed=model.armed,editing=model.editing,on=model.power;model.press(key);if(on)beep(key==='program'?model.program+1:armed&&key==='program-next'?3:editing&&key==='program-next'?4:1);render();}
+let sendCommand=()=>{};
+function press(key){if(role==='remote'){sendCommand({type:'press',key});return;}const armed=model.armed,editing=model.editing,on=model.power;model.press(key);if(on)beep(key==='program'?model.program+1:armed&&key==='program-next'?3:editing&&key==='program-next'?4:1);render();}
 $('remote-host').addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k)press(k.dataset.key);});
 $('remote-host').addEventListener('keydown',e=>{const k=e.target.closest('[data-key]');if(k&&['Enter',' '].includes(e.key)){e.preventDefault();press(k.dataset.key);}});
 $('remote-host').addEventListener('pointerover',e=>{const k=e.target.closest('[data-key]');if(k)$('key-caption').textContent=k.getAttribute('aria-label');});
 $('remote-host').addEventListener('pointerdown',e=>{if(e.target.closest('[data-key="reset"]'))resetHeld=true;});window.addEventListener('pointerup',()=>resetHeld=false);
-$('main-power').onclick=()=>{model.mainPower(resetHeld);render();};$('edit-program').onclick=()=>{model.beginProgramming();render();};
+$('main-power').onclick=()=>{if(role==='remote')return sendCommand({type:'power',resetHeld});model.mainPower(resetHeld);render();};$('edit-program').onclick=()=>{if(role==='remote')return sendCommand({type:'begin-programming'});model.beginProgramming();render();};
 $('key-hints').onchange=e=>document.querySelectorAll('.remote-key').forEach(k=>k.style.stroke=e.target.checked?'#e7cb7388':'');
 $('show-program').onclick=()=>{$('program-steps').replaceChildren();model.programs.forEach((p,i)=>{const t=document.createElement('h3');t.textContent='P'+(i+1)+' · '+p.length+' 步';$('program-steps').append(t);p.forEach((s,j)=>{const el=document.createElement('div');el.className='program-step';el.textContent=`${j+1}. ${get(s.chart).name} · ${s.mask} · ${s.row+1}/${s.col+1} · R/G ${s.rg?'ON':'OFF'}`;$('program-steps').append(el);});});};
 $('export-program').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,programs:model.programs},null,2)],{type:'application/json'}));a.download='ACP8-P1-P2.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 $('import-program').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(data.version!==1||!model.validPrograms(data.programs))throw Error('檔案格式或程序內容不正確');model.programs=clone(data.programs);model.step=-1;model.message='P1、P2 已匯入。';}catch(err){model.message='匯入失敗：'+err.message;}render();};
 let full=false;function fullscreen(){full=!full;$('projection').classList.toggle('projection-full',full);$('exit-full').hidden=!full;} $('projection-enlarge').onclick=fullscreen;$('exit-full').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&full)fullscreen();});
 $('chart-list').innerHTML=CHARTS.map(c=>`<button data-chart="${c.id}">${c.id}. ${c.name}</button>`).join('');$('chart-list').onclick=e=>{const b=e.target.closest('[data-chart]');if(b)press('chart:'+b.dataset.chart);};
-setInterval(()=>{if(model.idle())render();},1000);render();
+if(role!=='solo'){
+ const PEER_TIMEOUT=5000,validCode=c=>/^\d{6}$/.test(c||''),lamp=(on,text)=>{$('link-lamp').classList.toggle('on',on);$('link-text').textContent=text;};
+ document.body.classList.add('role-'+role);$('link-panel').hidden=false;
+ const title=role==='screen'?'ACP-8 · 投影幕（雙視窗連動）':'ACP-8 · 遙控器（雙視窗連動）';document.querySelector('header strong').textContent=title;document.title=title;
+ let code=params.get('code');
+ if(role==='screen'){
+  if(!validCode(code))code=String(Math.floor(Math.random()*1e6)).padStart(6,'0');
+  $('link-code').textContent='配對碼 '+code;$('open-remote').hidden=false;
+  $('open-remote').onclick=()=>window.open('remote.html?role=remote&code='+code,'acp8-remote-'+code,'width=420,height=900');
+  link=ACP8Link.transports.broadcast(code);let peerSeen=0;
+  const status=()=>{const on=!!peer&&Date.now()-peerSeen<PEER_TIMEOUT;lamp(on,!link?'此瀏覽器不支援雙視窗連動，請用單機模式':on?'遙控器已連線':'等待遙控器連線');};
+  if(link)link.onmessage=m=>{if(!validCommand(m))return;const now=Date.now();
+   if(peer&&peer!==m.from&&now-peerSeen<PEER_TIMEOUT){if(m.type!=='bye')link.send({v:LINK_VERSION,type:'busy',to:m.from});return;}
+   if(m.type==='bye'){peer=null;status();return;}
+   peer=m.from;peerSeen=now;ack=Number.isInteger(m.seq)?m.seq:null;
+   if(m.type==='press')press(m.key);else if(m.type==='power'){model.mainPower(m.resetHeld);render();}else if(m.type==='begin-programming'){model.beginProgramming();render();}else link.send({...stateMessage(model,ack),peer});
+   ack=null;status();};
+  addEventListener('pagehide',()=>link?.send({v:LINK_VERSION,type:'closed'}));setInterval(status,1000);status();
+  globalThis.remoteLink={role,code,get peer(){return peer;},transport:link?.kind||null};
+ }else{
+  $('chart-name').textContent='尚未連上投影幕';$('remote-message').textContent='';$('remote-state').textContent='';
+  if(!validCode(code)){$('link-join').hidden=false;lamp(false,'請輸入投影幕上的 6 位數配對碼');$('link-join').onsubmit=e=>{e.preventDefault();const v=$('link-code-input').value.trim();if(validCode(v))location.search='?role=remote&code='+v;else lamp(false,'配對碼是 6 位數字');};}
+  else{
+   $('link-code').textContent='配對碼 '+code;link=ACP8Link.transports.broadcast(code);
+   const me=Math.random().toString(36).slice(2,12)||'remote';let seq=0,lastState=0,lastSent=0,lastAck=0,busy=false,state=null;
+   const status=()=>{const on=!busy&&Date.now()-lastState<PEER_TIMEOUT;lamp(on,!link?'此瀏覽器不支援雙視窗連動，請用單機模式':busy?'投影幕已被另一個遙控器使用':on?(lastSent>lastAck?'已送出，等待投影幕回應…':'已連線投影幕'):'未連線：請確認投影幕視窗已開啟、配對碼相同');};
+   sendCommand=c=>{if(!link)return status();link.send({v:LINK_VERSION,from:me,seq:++seq,...c});if(c.type!=='hello'){lastSent=seq;status();}};
+   if(link)link.onmessage=m=>{if(!m||m.v!==LINK_VERSION)return;if(m.type==='busy'&&m.to===me)busy=true;else if(m.type==='closed'){lastState=0;}else if(m.type==='state'&&m.state&&typeof m.state==='object'){if(m.peer&&m.peer!==me){busy=true;return status();}busy=false;lastState=Date.now();if(Number.isInteger(m.ack))lastAck=Math.max(lastAck,m.ack);state=m.state;display(state);}status();};
+   addEventListener('pagehide',()=>link?.send({v:LINK_VERSION,from:me,type:'bye'}));
+   setInterval(()=>{sendCommand({type:'hello'});status();},2000);sendCommand({type:'hello'});status();
+   globalThis.remoteLink={role,code,id:me,transport:link?.kind||null,get state(){return state;},get connected(){return !busy&&Date.now()-lastState<PEER_TIMEOUT;}};
+  }
+ }
+}
+if(role!=='remote')setInterval(()=>{if(model.idle())render();},1000);render();
 })();
