@@ -1,6 +1,6 @@
 // 檢影畫面:暗室裡一條光帶掃過眼睛,瞳孔內的反射光會「順動 / 逆動 / 中和」
 // 同一份狀態(光條角度、掃動位置)可以畫在大畫面,也可以畫進綜合驗光儀的窺孔裡。
-import { reflex } from '../sim/retino.js';
+import { reflex, workingLensD } from '../sim/retino.js';
 import { rad } from '../sim/optics.js';
 
 const W = 520, H = 330;
@@ -75,9 +75,19 @@ export class RetinoView {
     const bp = (now - this.blinkAt) / 180;
     this.blink = bp > 0 && bp < 1 ? 1 - Math.abs(bp * 2 - 1) : 0;
     this.s = this.manualS !== null ? this.manualS : Math.sin(this.t * 2 * Math.PI * 0.5) * 1.05;
-    this.info = reflex(g.trueRx(this.eye), g.lens(this.eye), g.wdD, this.angle);
+    this.info = this.computeInfo(this.eye);
     this.scene(this.ctx, this.eye, { overlay: true, streak: true });
     for (const cb of this.frameCbs) cb();
+  }
+
+  // 檢影時實際要抵銷的工作距離度數:有放工作鏡片(+1/WD)時已被抵銷
+  effectiveWD() {
+    const g = this.game;
+    return g.workLens ? g.wdD - workingLensD(g.wdCm) : g.wdD;
+  }
+  computeInfo(eye) {
+    const g = this.game;
+    return reflex(g.trueRx(eye), g.lens(eye), this.effectiveWD(), this.angle);
   }
 
   // 畫進驗光儀窺孔(方形 canvas,外觀由 CSS 裁成圓形)
@@ -95,7 +105,7 @@ export class RetinoView {
   // 畫一隻眼睛的檢影場景。streak=false 時只畫靜止的眼睛(沒有被檢影的那一眼)
   scene(ctx, eye, { overlay = true, streak = true } = {}) {
     const g = this.game;
-    const info = streak ? (eye === this.eye && this.info ? this.info : reflex(g.trueRx(eye), g.lens(eye), g.wdD, this.angle)) : null;
+    const info = streak ? (eye === this.eye && this.info ? this.info : this.computeInfo(eye)) : null;
     const cx = W / 2, cy = H / 2;
     const s = this.s;
     const phi = rad(this.angle + 90);
@@ -153,12 +163,14 @@ export class RetinoView {
         ctx.fillRect(cx - pupilR, cy - pupilR, pupilR * 2, pupilR * 2);
       } else {
         const sgn = info.motion === 'with' ? 1 : -1;
-        const c = sgn * (s * Rb / pupilR) * Math.min(1.5, info.speed) * 0.9; // 瞳孔座標(以瞳孔半徑為單位)
+        // 反射帶位置 = 光條位置 × 速度:越接近中和速度越快,快到整片瞳孔像一起閃
+        const c = sgn * (s * Rb / pupilR) * info.speed * 0.9; // 瞳孔座標(以瞳孔半徑為單位)
         ctx.translate(cx + ux * c * pupilR, cy + uy * c * pupilR);
         ctx.rotate(-(th + rad(info.skew)));
         const w = info.width * pupilR * 2;
         const gr = ctx.createLinearGradient(0, -w / 2, 0, w / 2);
-        gr.addColorStop(0, col(0)); gr.addColorStop(0.5, col(0.95 * visible * info.brightness + 0.1)); gr.addColorStop(1, col(0));
+        const peak = col(0.95 * visible * info.brightness + 0.1), flat = 0.32 * info.width; // 越寬中央越平,接近中和時像整片亮
+        gr.addColorStop(0, col(0)); gr.addColorStop(0.5 - flat, peak); gr.addColorStop(0.5 + flat, peak); gr.addColorStop(1, col(0));
         ctx.fillStyle = gr; ctx.fillRect(-200, -w / 2, 400, w);
       }
     }
@@ -182,7 +194,7 @@ export class RetinoView {
     ctx.beginPath(); ctx.arc(34 + ux * 38, H - 36 + uy * 38, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillText(`光條 ${Math.round(this.angle)}° · 掃動 ${Math.round(info.sweepDir)}°`, 86, H - 28);
     ctx.textAlign = 'right';
-    ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm`, W - 14, 26);
+    ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm${g.workLens ? ' · 工作鏡片 +' + workingLensD(g.wdCm).toFixed(2) : ''}`, W - 14, 26);
     ctx.textAlign = 'left';
     if (this.hintOn) {
       // 殘餘度數只在上帝視角顯示,平常只提示動向,要自己判斷還差多少

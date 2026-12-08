@@ -32,18 +32,32 @@ export function reflex(trueRx, lens, wdD, streakAngle) {
     // 光條與殘餘主軸不對齊時,反射帶會歪斜;對齊時 skew=0
     skew = 38 * Math.min(1, J / 0.5) * Math.sin(2 * rad(resX.a - streakAngle));
   }
-  const neutral = Math.abs(r) < 0.125;
+  const neutral = Math.abs(r) < NEUTRAL_TOL;
   return {
     r, // 該子午線殘餘屈光力
     motion: neutral ? 'neutral' : r < 0 ? 'with' : 'against', // with=順動 against=逆動
     neutral,
     skew, // 反射帶相對光條的歪斜角(度)
     sweepDir,
-    brightness: neutral ? 1 : Math.max(0.5, 1 / (1 + Math.abs(r) * 1.2)),
-    width: neutral ? 1 : Math.max(0.22, 0.75 / (1 + Math.abs(r) * 1.8)), // 相對瞳孔直徑
-    speed: neutral ? 0 : Math.min(1.6, 0.35 / Math.max(0.2, Math.abs(r)) + 0.35),
+    ...reflexLook(r),
   };
 }
+
+// 中和是漸進的:離中和越近,反射帶越寬、越亮、移動越快;到中和(|r| < 0.125)才整個瞳孔一起亮。
+// 三個量都只看 |r|,在 0.125 處與「全滿」連續接上,不會一跳就滿。
+export const NEUTRAL_TOL = 0.125;
+export const SPEED_MAX = 3; // 反射帶在瞳孔內的移動量 / 光條移動量;中和時視為最快(整片一起閃)
+export function reflexLook(r) {
+  const a = Math.max(NEUTRAL_TOL, Math.abs(r)) - NEUTRAL_TOL; // 超出中和範圍多少
+  return {
+    width: 0.2 + 0.8 * Math.exp(-a / 0.55), // 相對瞳孔直徑:±0.25≈0.84、±1≈0.36、±3≈0.20
+    brightness: 0.35 + 0.65 * Math.exp(-a / 0.9), // ±0.25≈0.92、±1≈0.60、±3≈0.38
+    speed: Math.min(SPEED_MAX, 0.3 + 0.35 / Math.max(NEUTRAL_TOL, Math.abs(r))), // ±0.25≈1.7、±1≈0.65、±3≈0.42
+  };
+}
+
+// 工作鏡片:放一片 +1/WD 的球面鏡,抵銷工作距離;中和時驗光儀上的度數就直接是淨檢影度數
+export const workingLensD = (cm) => wdDiopter(cm);
 
 // 兩條主子午線都中和?(任意方向殘餘都 < 0.125)
 export function fullyNeutral(trueRx, lens, wdD, tol = 0.125) {

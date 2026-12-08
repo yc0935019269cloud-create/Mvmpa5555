@@ -111,18 +111,32 @@ function reflex(trueRx, lens, wdD, streakAngle) {
     // 光條與殘餘主軸不對齊時,反射帶會歪斜;對齊時 skew=0
     skew = 38 * Math.min(1, J / 0.5) * Math.sin(2 * rad(resX.a - streakAngle));
   }
-  const neutral = Math.abs(r) < 0.125;
+  const neutral = Math.abs(r) < NEUTRAL_TOL;
   return {
     r, // 該子午線殘餘屈光力
     motion: neutral ? 'neutral' : r < 0 ? 'with' : 'against', // with=順動 against=逆動
     neutral,
     skew, // 反射帶相對光條的歪斜角(度)
     sweepDir,
-    brightness: neutral ? 1 : Math.max(0.5, 1 / (1 + Math.abs(r) * 1.2)),
-    width: neutral ? 1 : Math.max(0.22, 0.75 / (1 + Math.abs(r) * 1.8)), // 相對瞳孔直徑
-    speed: neutral ? 0 : Math.min(1.6, 0.35 / Math.max(0.2, Math.abs(r)) + 0.35),
+    ...reflexLook(r),
   };
 }
+
+// 中和是漸進的:離中和越近,反射帶越寬、越亮、移動越快;到中和(|r| < 0.125)才整個瞳孔一起亮。
+// 三個量都只看 |r|,在 0.125 處與「全滿」連續接上,不會一跳就滿。
+const NEUTRAL_TOL = 0.125;
+const SPEED_MAX = 3; // 反射帶在瞳孔內的移動量 / 光條移動量;中和時視為最快(整片一起閃)
+function reflexLook(r) {
+  const a = Math.max(NEUTRAL_TOL, Math.abs(r)) - NEUTRAL_TOL; // 超出中和範圍多少
+  return {
+    width: 0.2 + 0.8 * Math.exp(-a / 0.55), // 相對瞳孔直徑:±0.25≈0.84、±1≈0.36、±3≈0.20
+    brightness: 0.35 + 0.65 * Math.exp(-a / 0.9), // ±0.25≈0.92、±1≈0.60、±3≈0.38
+    speed: Math.min(SPEED_MAX, 0.3 + 0.35 / Math.max(NEUTRAL_TOL, Math.abs(r))), // ±0.25≈1.7、±1≈0.65、±3≈0.42
+  };
+}
+
+// 工作鏡片:放一片 +1/WD 的球面鏡,抵銷工作距離;中和時驗光儀上的度數就直接是淨檢影度數
+const workingLensD = (cm) => wdDiopter(cm);
 
 // 兩條主子午線都中和?(任意方向殘餘都 < 0.125)
 function fullyNeutral(trueRx, lens, wdD, tol = 0.125) {
@@ -132,7 +146,7 @@ function fullyNeutral(trueRx, lens, wdD, tol = 0.125) {
   return true;
 }
 
-return {reflex,fullyNeutral,wdDiopter};})();
+return {reflex,fullyNeutral,wdDiopter,reflexLook,workingLensD,NEUTRAL_TOL,SPEED_MAX};})();
 const dom=(()=>{
 // 極簡 DOM 建構工具
 function h(tag, props = {}, ...kids) {
@@ -415,7 +429,7 @@ function openZoom(game) {
 }
 
 return {PhoropterFace,openZoom};})();
-const retview=(()=>{const {reflex}=retino;const {rad}=optics;
+const retview=(()=>{const {reflex,workingLensD}=retino;const {rad}=optics;
 // 檢影畫面:暗室裡一條光帶掃過眼睛,瞳孔內的反射光會「順動 / 逆動 / 中和」
 // 同一份狀態(光條角度、掃動位置)可以畫在大畫面,也可以畫進綜合驗光儀的窺孔裡。
 
@@ -492,9 +506,19 @@ class RetinoView {
     const bp = (now - this.blinkAt) / 180;
     this.blink = bp > 0 && bp < 1 ? 1 - Math.abs(bp * 2 - 1) : 0;
     this.s = this.manualS !== null ? this.manualS : Math.sin(this.t * 2 * Math.PI * 0.5) * 1.05;
-    this.info = reflex(g.trueRx(this.eye), g.retLens(this.eye), g.wdD, this.angle);
+    this.info = this.computeInfo(this.eye);
     this.scene(this.ctx, this.eye, { overlay: true, streak: true });
     for (const cb of this.frameCbs) cb();
+  }
+
+  // 檢影時實際要抵銷的工作距離度數:有放工作鏡片(+1/WD)時已被抵銷
+  effectiveWD() {
+    const g = this.game;
+    return g.workLens ? g.wdD - workingLensD(g.wdCm) : g.wdD;
+  }
+  computeInfo(eye) {
+    const g = this.game;
+    return reflex(g.trueRx(eye), g.retLens(eye), this.effectiveWD(), this.angle);
   }
 
   // 畫進驗光儀窺孔(方形 canvas,外觀由 CSS 裁成圓形)
@@ -512,7 +536,7 @@ class RetinoView {
   // 畫一隻眼睛的檢影場景。streak=false 時只畫靜止的眼睛(沒有被檢影的那一眼)
   scene(ctx, eye, { overlay = true, streak = true } = {}) {
     const g = this.game;
-    const info = streak ? (eye === this.eye && this.info ? this.info : reflex(g.trueRx(eye), g.retLens(eye), g.wdD, this.angle)) : null;
+    const info = streak ? (eye === this.eye && this.info ? this.info : this.computeInfo(eye)) : null;
     const cx = W / 2, cy = H / 2;
     const s = this.s;
     const phi = rad(this.angle + 90);
@@ -570,12 +594,14 @@ class RetinoView {
         ctx.fillRect(cx - pupilR, cy - pupilR, pupilR * 2, pupilR * 2);
       } else {
         const sgn = info.motion === 'with' ? 1 : -1;
-        const c = sgn * (s * Rb / pupilR) * Math.min(1.5, info.speed) * 0.9; // 瞳孔座標(以瞳孔半徑為單位)
+        // 反射帶位置 = 光條位置 × 速度:越接近中和速度越快,快到整片瞳孔像一起閃
+        const c = sgn * (s * Rb / pupilR) * info.speed * 0.9; // 瞳孔座標(以瞳孔半徑為單位)
         ctx.translate(cx + ux * c * pupilR, cy + uy * c * pupilR);
         ctx.rotate(-(th + rad(info.skew)));
         const w = info.width * pupilR * 2;
         const gr = ctx.createLinearGradient(0, -w / 2, 0, w / 2);
-        gr.addColorStop(0, col(0)); gr.addColorStop(0.5, col(0.95 * visible * info.brightness + 0.1)); gr.addColorStop(1, col(0));
+        const peak = col(0.95 * visible * info.brightness + 0.1), flat = 0.32 * info.width; // 越寬中央越平,接近中和時像整片亮
+        gr.addColorStop(0, col(0)); gr.addColorStop(0.5 - flat, peak); gr.addColorStop(0.5 + flat, peak); gr.addColorStop(1, col(0));
         ctx.fillStyle = gr; ctx.fillRect(-200, -w / 2, 400, w);
       }
     }
@@ -599,7 +625,7 @@ class RetinoView {
     ctx.beginPath(); ctx.arc(34 + ux * 38, H - 36 + uy * 38, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillText(`光條 ${Math.round(this.angle)}° · 掃動 ${Math.round(info.sweepDir)}°`, 86, H - 28);
     ctx.textAlign = 'right';
-    ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm`, W - 14, 26);
+    ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm${g.workLens ? ' · 工作鏡片 +' + workingLensD(g.wdCm).toFixed(2) : ''}`, W - 14, 26);
     ctx.textAlign = 'left';
     if (this.hintOn) {
       // 殘餘度數只在上帝視角顯示,平常只提示動向,要自己判斷還差多少

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-const root=path.resolve(import.meta.dirname,'..'),ctx={console,Date,Math,setTimeout,clearTimeout};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
+const root=path.resolve(import.meta.dirname,'..'),ctx={console,Date,Math,setTimeout,clearTimeout,performance};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
 for(const f of ['assets/chart-data.js','remote.js','assets/legacy-instruments.js','refraction-model.js','practice-assist-model.js'])vm.runInContext(fs.readFileSync(path.join(root,'docs/modes',f),'utf8'),ctx,{filename:f});
 let count=0;const checks=[];function check(v,s){assert.ok(v,s);count++;checks.push('PASS '+s);}
 const R=ctx.ACP8,r=new R();check(ctx.ACP8_CHARTS.length===30,'A type has all 30 chart plates');
@@ -37,5 +37,22 @@ assist.quickMPMVA('OD',2);assist.quickMPMVA('OS',2);check(assist.records.OD.mp2&
 const beforeScale=O.faceSVG(assist).match(/<g class="axis-fixed-scale">([\s\S]*?)<\/g>/)?.[1];assist.stepAxis('OD',25);const afterScale=O.faceSVG(assist).match(/<g class="axis-fixed-scale">([\s\S]*?)<\/g>/)?.[1];check(beforeScale===afterScale,'printed cylinder axis scale stays fixed when axis changes');check(O.faceSVG(assist).includes('data-axis-indicator="OD" data-axis-value="'), 'moving red axis indicator is rendered separately');
 const dial=new Practice({seed:1,truth});for(const e of ['OD','OS']){let t=dial.axisDialAngle(e),forward=true,reverse=true;for(let i=0;i<145;i++){dial.stepAxis(e,5);forward&&=dial.axisDialAngle(e)===t+5;t+=5;}check(forward,'continuous '+e+' positive rotations cross every zero boundary');for(let i=0;i<290;i++){dial.stepAxis(e,-5);reverse&&=dial.axisDialAngle(e)===t-5;t-=5;}check(reverse,'continuous '+e+' negative rotations cross every zero boundary');check(dial.lens(e).a>=1&&dial.lens(e).a<=180,'clinical '+e+' axis remains canonical after multiple full rotations');const svg=O.faceSVG(dial),group=svg.match(new RegExp('data-axis-indicator="'+e+'"[\\s\\S]*?<\\/g>'))?.[0];check((group?.match(/data-axis-end=/g)||[]).length===2,'two opposing red pointers for '+e);}
 const savedDial=Practice.restore(JSON.parse(JSON.stringify(dial.serialize())));check(savedDial.axisDialAngle('OD')===dial.axisDialAngle('OD'),'continuous mechanical turn survives save and restore');const oldSave=dial.serialize();delete oldSave.state.phoro.OD.axisRotation;check(Number.isFinite(Practice.restore(oldSave).axisDialAngle('OD')),'older sessions without mechanical angle still restore');
+// 檢影光學擬真：漸進中和（寬度／亮度／速度隨離中和量連續變化）、順逆動方向、工作距離切換與工作鏡片
+const retCase=new Practice({seed:7,truth,variability:'ideal'}),fakeCanvas={width:0,height:0,getContext:()=>({}),addEventListener(){}},retView=new O.RetinoView(fakeCanvas,retCase);
+for(const streak of [90,0]){retView.angle=streak;const t=retCase.trueRx('OD'),look={};
+ for(const d of [0,.25,1,3])for(const sg of d?[-1,1]:[1]){setRx(retCase,'OD',{...t,s:t.s+retCase.wdD+sg*d});const i=retView.computeInfo('OD');look[sg*d]=i;
+  check(Math.abs(i.r-sg*d)<1e-9,`streak ${streak}°: residual ${sg*d>0?'+':''}${sg*d}D in swept meridian`);
+  check(d===0?i.motion==='neutral':i.motion===(sg<0?'with':'against'),`streak ${streak}°: ${d===0?'neutral at endpoint':(sg<0?'under-plus '+d+'D shows with motion':'over-plus '+d+'D shows against motion')}`);}
+ check(look[0].neutral&&look[0].width===1&&look[0].brightness===1,`streak ${streak}°: neutral fills the whole pupil`);
+ for(const sg of [-1,1]){const n=sg<0?'with':'against';
+  check(1>look[sg*.25].width&&look[sg*.25].width>look[sg*1].width&&look[sg*1].width>look[sg*3].width,`streak ${streak}° ${n}: reflex width narrows 0.25D > 1D > 3D from neutral`);
+  check(1>look[sg*.25].brightness&&look[sg*.25].brightness>look[sg*1].brightness&&look[sg*1].brightness>look[sg*3].brightness,`streak ${streak}° ${n}: reflex brightness dims 0.25D > 1D > 3D from neutral`);
+  check(look[sg*.25].speed>look[sg*1].speed&&look[sg*1].speed>look[sg*3].speed&&look[sg*3].speed>0,`streak ${streak}° ${n}: reflex speed slows 0.25D > 1D > 3D from neutral`);
+  check(look[sg*.25].width>.75&&look[sg*3].width<.3,`streak ${streak}° ${n}: near-neutral band is broad and far band is thin`);}
+ for(const d of [.25,1,3])check(['width','brightness','speed'].every(k=>Math.abs(look[d][k]-look[-d][k])<1e-12),`streak ${streak}°: ±${d}D look symmetric for with/against`);}
+{const near=O.reflexLook(O.NEUTRAL_TOL+.005),edge=O.reflexLook(O.NEUTRAL_TOL);check(near.width>.97&&near.brightness>.98&&near.speed>2.9&&edge.width===1,'neutralization is progressive: no jump in width/brightness/speed at the neutral boundary');
+ let mono=true,prev=O.reflexLook(0);for(let r=.01;r<=6;r+=.01){const c=O.reflexLook(r);mono&&=c.width<=prev.width&&c.brightness<=prev.brightness&&c.speed<=prev.speed;prev=c;}check(mono,'width, brightness and speed never increase as residual grows from 0 to 6D');}
+{retView.angle=90;const t=retCase.trueRx('OD');retCase.wdCm=67;setRx(retCase,'OD',{...t,s:t.s+1.5});check(retView.computeInfo('OD').neutral,'67 cm: neutral at Rx +1.50D');retCase.wdCm=50;check(retCase.wdD===2&&retView.computeInfo('OD').motion==='with','switching to 50 cm makes the 67 cm endpoint under-plus (with motion)');setRx(retCase,'OD',{...t,s:t.s+2});check(retView.computeInfo('OD').neutral,'50 cm: neutral at Rx +2.00D');
+ setRx(retCase,'OD',t);check(retView.computeInfo('OD').motion==='with','without working lens, net Rx alone still shows with motion');retCase.workLens=true;check(retView.computeInfo('OD').neutral,'50 cm working lens (+2.00D): neutral at net Rx');retCase.wdCm=67;check(retView.computeInfo('OD').neutral&&O.workingLensD(67)===1.5,'67 cm working lens (+1.50D): neutral at net Rx');retCase.workLens=false;retCase.wdCm=67;}
 const report={date:new Date().toISOString(),checks:count,status:'passed',scenarios:{chartPlates:30,randomClinicalCases:24,assisted2D:true},evidence:checks};fs.writeFileSync(path.join(root,'Reports/practice-model-validation.json'),JSON.stringify(report,null,2));console.log(`${count} checks passed: ACP-8 controls, 24 bilateral cases and assisted 2D examination.`);
 
