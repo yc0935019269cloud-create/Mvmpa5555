@@ -34,16 +34,18 @@ function render(){const game=g();if(!game)return;if(game.balanceAutoOpen?.())ret
  overlay(game);}
 // ---------- Risley rotary prisms (always visible, top corners of the face; examiner's view: OD on the left) ----------
 // Same state as the prism panel (game.prismOf / setPrism). The zero mark shows the axis like a real Risley:
-// zero at 12 o'clock → BI/BO; zero on the temporal side → BU/BD. The needle swings toward the base direction.
+// zero at 12 o'clock → BI/BO (nasal = BI, temporal = BO); zero on the NASAL side (toward screen centre) → BU/BD,
+// which is the default position of a real phoropter Risley. The needle swings toward the base direction.
+// Angles: 0 = up, +90 = right (screen). OD sits on the left, so its nasal side is +90; OS nasal is −90.
 const RIS={OD:{x:78,y:72},OS:{x:922,y:72}},RIS_R=60,DEG_PER_PRISM=7,risAxis={OD:'v',OS:'v'},risSeen={OD:{v:0,h:0},OS:{v:0,h:0}};
-const risCoef=(e,axis)=>axis==='h'?(e==='OD'?-1:1):(e==='OD'?1:-1),risZero=(e,axis)=>axis==='h'?0:(e==='OD'?-90:90);
+const risCoef=(e,axis)=>axis==='h'?(e==='OD'?-1:1):(e==='OD'?-1:1),risZero=(e,axis)=>axis==='h'?0:(e==='OD'?90:-90);
 const risDir=(e,axis,val)=>axis==='v'?(val>0?'BU':val<0?'BD':'BU/BD'):(val>0?'BO':val<0?'BI':'BI/BO');
 // Follow changes made elsewhere (panel, balance preset): show the axis that changed; if both changed, the non-zero one.
 function risSync(game){for(const e of eyes){const p=game.prismOf(e),s=risSeen[e],dv=p.v!==s.v,dh=p.h!==s.h;const pick=a=>{const o=a==='v'?'h':'v';risAxis[e]=!p[a]&&p[o]?o:a;};if(dv&&!dh)pick('v');else if(dh&&!dv)pick('h');else if(dv&&dh)pick(p.v||!p.h?'v':'h');risSeen[e]={v:p.v,h:p.h};}}
 function risleySVG(game,e){const {x,y}=RIS[e],tx=x+(e==="OD"?-26:26),R=RIS_R,axis=risAxis[e],val=game.prismOf(e)[axis],z=risZero(e,axis),c=risCoef(e,axis),pt=(a,r)=>[x+Math.sin(a*Math.PI/180)*r,y-Math.cos(a*Math.PI/180)*r].map(v=>v.toFixed(1));
  let ticks='';for(let d=-20;d<=20;d+=2){const a=z+d*DEG_PER_PRISM,[x1,y1]=pt(a,R-9-(d%10===0?7:3)),[x2,y2]=pt(a,R-9);ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d?'#d9ded5':'#ffd36b'}" stroke-width="${d%10===0?2.4:1.2}"/>`;}
  // Base-direction words at the two scale ends (positive / negative swing).
- const lab=(sgn)=>{const [lx,ly]=pt(z+sgn*c*17*DEG_PER_PRISM,R-23);return `<text x="${lx}" y="${(+ly+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="bold" fill="#f0d79a">${risDir(e,axis,sgn)}</text>`;};
+ const lab=(sgn)=>{const [lx,ly]=pt(z+sgn*c*12*DEG_PER_PRISM,R-23);return `<text x="${lx}" y="${(+ly+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="bold" fill="#f0d79a">${risDir(e,axis,sgn)}</text>`;};
  const na=z+c*val*DEG_PER_PRISM,[nx,ny]=pt(na,R-8),[bx1,by1]=pt(na-90,7),[bx2,by2]=pt(na+90,7),txt=val?Math.abs(val)+'Δ':'0Δ',dir=val?risDir(e,axis,val):(axis==='v'?'BU/BD':'BI/BO');
  return `<g data-risley="${e}" data-cx="${x}" data-cy="${y}"><title>${e} 旋轉稜鏡（Risley）：繞圈拖曳轉動改度數，指針指向基底方向；點一下轉盤或下方標籤切換 BU/BD ⇄ BI/BO；滾輪上＝加量、下＝減量</title>`
  +`<path d="M${x} ${y+R-4}V${y+R+10}" stroke="#58695c" stroke-width="8"/>`
