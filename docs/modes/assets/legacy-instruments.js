@@ -458,7 +458,9 @@ const W = 520, H = 330;
 class RetinoView {
   constructor(canvas, game) {
     this.cv = canvas ?? document.createElement('canvas');
-    this.cv.width = W; this.cv.height = H;
+    // 依螢幕解析度放大畫布像素(最多 2 倍),繪圖座標仍是 W×H,手機上字與光帶較清楚
+    this.dpr = canvas ? Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1)) : 1;
+    this.cv.width = Math.round(W * this.dpr); this.cv.height = Math.round(H * this.dpr);
     this.ctx = this.cv.getContext('2d');
     this.game = game;
     this.eye = 'OD';
@@ -526,6 +528,7 @@ class RetinoView {
     this.blink = bp > 0 && bp < 1 ? 1 - Math.abs(bp * 2 - 1) : 0;
     this.s = this.manualS !== null ? this.manualS : Math.sin(this.t * 2 * Math.PI * 0.5) * 1.05;
     this.info = this.computeInfo(this.eye);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.scene(this.ctx, this.eye, { overlay: true, streak: true });
     for (const cb of this.frameCbs) cb();
   }
@@ -646,6 +649,17 @@ class RetinoView {
     ctx.textAlign = 'right';
     ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm${g.workLens ? ' · 工作鏡片 +' + workingLensD(g.wdCm).toFixed(2) : ''}`, W - 14, 26);
     ctx.textAlign = 'left';
+    // 光條離瞳孔太遠時瞳孔全黑:非自動掃描時提示把光條拉回(只講位置,不透露順/逆動)
+    if (visible === 0 && !this.auto) {
+      const msg = '把光條移回瞳孔(拖曳畫面)';
+      ctx.font = '700 18px sans-serif';
+      const mw = ctx.measureText(msg).width + 24;
+      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - mw / 2, cy + 86, mw, 30, 15); else ctx.rect(cx - mw / 2, cy + 86, mw, 30); ctx.fill();
+      ctx.fillStyle = '#ffe2a8'; ctx.textAlign = 'center';
+      ctx.fillText(msg, cx, cy + 107);
+      ctx.textAlign = 'left';
+    }
     if (this.hintOn) {
       // 殘餘度數只在上帝視角顯示,平常只提示動向,要自己判斷還差多少
       const txt = `${info.neutral ? '中和' : info.motion === 'with' ? '順動 → 加正' : '逆動 → 減正'}${g.god ? `  (${info.r > 0 ? '+' : ''}${info.r.toFixed(2)}D)` : ''}`;

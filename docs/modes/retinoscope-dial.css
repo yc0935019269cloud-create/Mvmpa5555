@@ -1,1 +1,11 @@
 .retino-hand{display:flex;align-items:center;gap:14px;margin:14px 0}#streak-dial{width:92px;height:92px;position:relative;flex-shrink:0;border:8px ridge #aeb7b6;border-radius:50%;background:repeating-conic-gradient(#a2a7a5 0 2deg,#323f45 2deg 10deg);box-shadow:0 6px 15px #0008;touch-action:none;cursor:grab}#streak-dial:active{cursor:grabbing}#streak-dial:before{content:'';position:absolute;inset:7px;border-radius:50%;background:#17272e;border:1px solid #879c9c}#streak-needle{position:absolute;left:9px;right:9px;height:4px;top:calc(50% - 2px);border-radius:5px;background:#ffdc8a;box-shadow:0 0 8px #ffdc8a;transform:rotate(-90deg)}#streak-value{position:absolute;bottom:9px;width:100%;text-align:center;color:#eaf2ef;font:11px ui-monospace,monospace;pointer-events:none}.retino-hand label{display:grid!important;gap:8px;font-size:12px}.retino-hand input{width:90px}.retino-hand+div{margin-top:10px}
+
+/* 2026-12-08 階段一：檢影窗正下方的球／柱／軸 ±、套筒方向字、標題列暗室開關 */
+.retino-lens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 2px}
+.retino-lens>div{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"l o" "m p";align-items:center;gap:3px 4px;padding:5px;border:1px solid #ffffff1f;border-radius:8px;background:#0f1a18}
+.retino-lens span{grid-area:l;font-size:12px;color:#a9bab4;white-space:nowrap}
+.retino-lens output{grid-area:o;font:13px ui-monospace,monospace;text-align:right;white-space:nowrap}
+.retino-lens button{grid-area:m;min-width:0;width:100%;height:32px;padding:0;font-size:17px!important;line-height:1}
+.retino-lens button+output+button{grid-area:p}
+.dial-dir{font-size:11px;color:#a9bab4;white-space:nowrap;flex-shrink:0}
+#retinoscopy-panel .room-dim-toggle{margin:0;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
