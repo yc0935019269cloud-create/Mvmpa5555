@@ -60,8 +60,8 @@ function peerHost(code,token,h){const P=globalThis.Peer;if(typeof P!=='function'
    const gone=()=>{if(!conns.delete(c))return;c.open=false;h.gone(c);};conn.on('open',()=>{c.open=true;conns.add(c);});conn.on('data',d=>{if(c.open)h.message(d,c);});conn.on('close',gone);conn.on('error',gone);});
   peer.on('disconnected',()=>{if(stopped)return;h.status(opened?'reconnecting':'service');heal(opened?2000:5000);});
   peer.on('error',e=>{if(stopped)return;if(e.type==='unavailable-id'&&!opened)return h.status('taken');if(['peer-unavailable','negotiation-failed'].includes(e.type))return;h.status(e.type==='browser-incompatible'?'unsupported':e.type==='unavailable-id'?'reconnecting':'service');heal(5000);});}
- start();setInterval(()=>{if(!stopped&&!timer&&peer&&(peer.destroyed||peer.disconnected))heal(0);},10000);
- return {kind:'PeerJS',get clients(){return [...conns];},broadcast(m){conns.forEach(c=>c.ok&&c.send(m));},close(){stopped=true;clearTimeout(timer);try{peer?.destroy();}catch{}}};}
+ start();const watchdog=setInterval(()=>{if(!stopped&&!timer&&peer&&(peer.destroyed||peer.disconnected))heal(0);},10000);
+ return {kind:'PeerJS',get clients(){return [...conns];},broadcast(m){conns.forEach(c=>c.ok&&c.send(m));},close(){stopped=true;clearTimeout(timer);clearInterval(watchdog);try{peer?.destroy();}catch{}}};}
 function peerClient(code,token,h){const P=globalThis.Peer;if(typeof P!=='function'){h.status('unsupported');return null;}
  let peer=null,conn=null,stopped=false,timer=0,dial=0;
  const heal=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(stopped)return;if(!peer||peer.destroyed)start();else if(peer.disconnected){try{peer.reconnect();}catch{start();}}else if(!conn?.open)connect();},ms);};
@@ -75,7 +75,8 @@ function peerClient(code,token,h){const P=globalThis.Peer;if(typeof P!=='functio
  start();
  return {kind:'PeerJS',get open(){return !!conn?.open;},send(m){if(conn?.open)try{conn.send(m);}catch{}},kick(){if(!conn?.open)heal(0);},close(){stopped=true;clearTimeout(timer);clearTimeout(dial);try{peer?.destroy();}catch{}}};}
 globalThis.ACP8Link={version:LINK_VERSION,keys:LINK_KEYS,validCommand,stateMessage,peerPrefix:PEER_PREFIX,transports:{broadcast:broadcastTransport,peerHost,peerClient}};
-if(typeof document==='undefined')return;
+// Loaded by refraction.html (遙控練習模式) only for the model, plate renderer and ACP8Link: no remote page markup there.
+if(typeof document==='undefined'||!document.getElementById('remote-host'))return;
 const $=id=>document.getElementById(id);let stored;try{stored=JSON.parse(localStorage.getItem('clinic.acp8.programs.v1'));}catch{}const model=new ACP8(stored);globalThis.remoteModel=model;
 const chartKeys=[1,2,3,5,6,7,4,8,27,28,29,30,23,24,25,26,19,20,21,22,9,14,11,10,12,13,15,16,'program-prev','program-next',17,18,'open','reset','up','light','horizontal','left',null,'right','single','rg','down','program'];
 const controlNames={'program-prev':'PROGRAM ▼ · 程序後退','program-next':'PROGRAM ▲ · 程序前進／寫入',open:'開放遮罩',reset:'RESET · 程序第一步',up:'遮罩向上',light:'LIGHT · 投影燈',horizontal:'水平遮罩',left:'遮罩向左',right:'遮罩向右',single:'單字遮罩',rg:'R/G · 紅綠濾片',down:'遮罩向下',program:'切換 P1／P2'};
