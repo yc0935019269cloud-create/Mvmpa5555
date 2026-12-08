@@ -17,7 +17,7 @@ const fs=require('fs');fs.mkdirSync(SHOTS,{recursive:true});
   const bS=await launch(),screen=await open(bS,BASE,false,'screen');
   if(!await screen.locator('#start-link').isVisible())throw Error('開始連動 entry missing in standalone');
   await screen.locator('[data-key="chart:5"]').click();if(await screen.evaluate(()=>remoteModel.chart)!==5)throw Error('standalone chart failed');
-  await screen.screenshot({path:SHOTS+'00-standalone-entry-1280.png'});log('Standalone: 開始連動 entry visible, chart key works');
+  await screen.evaluate(()=>scrollTo(0,0));await screen.screenshot({path:SHOTS+'00-standalone-entry-1280.png'});log('Standalone: 開始連動 entry visible, chart key works');
   // 1. Screen: 開始連動 -> code + QR from the public broker.
   await screen.locator('#start-link').click();await until(screen,()=>window.remoteLink?.netState==='ready',null,'screen registers on PeerJS broker',30000);
   const {code,joinURL}=await screen.evaluate(()=>({code:remoteLink.code,joinURL:remoteLink.joinURL}));
@@ -60,7 +60,7 @@ const fs=require('fs');fs.mkdirSync(SHOTS,{recursive:true});
   const bM=await launch(),manual=await open(bM,BASE+'?role=remote',true,'manual');
   await manual.fill('#link-code-input',code);await manual.locator('#link-join button').tap();
   await until(manual,()=>window.remoteLink?.pending===true,null,'manual phone waits for allow',30000);await until(screen,()=>!document.getElementById('link-request').hidden,null,'screen shows allow',5000);
-  await manual.screenshot({path:SHOTS+'05-phone-manual-waiting-allow-390.png',fullPage:true});await screen.screenshot({path:SHOTS+'06-screen-allow-request-1280.png'});
+  await manual.screenshot({path:SHOTS+'05-phone-manual-waiting-allow-390.png',fullPage:true});await screen.evaluate(()=>scrollTo(0,0));await screen.screenshot({path:SHOTS+'06-screen-allow-request-1280.png'});
   await key(manual,'chart:3');await screen.waitForTimeout(800);if(await screen.evaluate(()=>remoteModel.chart)!==9)throw Error('unallowed phone changed chart');
   await screen.locator('#link-allow').click();await until(manual,()=>remoteLink.connected&&remoteLink.hasToken&&location.search.includes('k='),null,'allowed manual phone connects',10000);
   await key(manual,'chart:3');await until(screen,()=>remoteModel.chart===3,null,'manual chart 3',8000);
@@ -76,7 +76,7 @@ const fs=require('fs');fs.mkdirSync(SHOTS,{recursive:true});
   await blocked.goto(BASE+'?role=screen');await until(blocked,()=>remoteLink.netState==='service',null,'broker blocked message',30000);if(await overflow(blocked))throw Error('screen error overflows 390');
   await blocked.screenshot({path:SHOTS+'08-screen-service-down-390.png',fullPage:true});const blockedText=await blocked.locator('#link-text').textContent();
   await blocked.locator('.link-panel a[href="remote.html"]').tap();await blocked.waitForURL(/remote\.html$/);await blocked.locator('[data-key="chart:4"]').tap();if(await blocked.evaluate(()=>remoteModel.chart)!==4)throw Error('standalone after failure');
-  if(await overflow(blocked))throw Error('standalone overflows 390');await blocked.screenshot({path:SHOTS+'09-standalone-after-fallback-390.png',fullPage:true});
+  if(await overflow(blocked))throw Error('standalone overflows 390');await blocked.evaluate(()=>scrollTo(0,0));await blocked.waitForTimeout(150);await blocked.screenshot({path:SHOTS+'09-standalone-after-fallback-390.png',fullPage:true});
   const lctx=await bF.newContext();await lctx.route(/vendor\/peerjs/,r=>r.abort());const nolib=await lctx.newPage();await nolib.goto(BASE+'?role=remote&code=123456');await until(nolib,()=>remoteLink.netState==='failed',null,'library failed message',10000);const nolibText=await nolib.locator('#link-text').textContent();
   log('Failure messages: unknown code「'+lostText+'」; broker blocked「'+blockedText+'」; library missing「'+nolibText+'」; 改用單機模式 link → standalone works at 390');
   // 8. 390 px for the screen role too.
