@@ -10,6 +10,7 @@
 .pb-grid .full{grid-column:1/-1}
 .pb-intro,.pb-hint{margin:6px 0;line-height:1.7}
 .pb-hint{color:var(--gold);border-left:2px solid var(--gold);padding-left:8px}
+.pb-toggle{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted)}
 .pb-sub{margin:12px 0 0;font-size:12px;color:var(--muted);letter-spacing:.06em}
 .pb-steps{margin:8px 0;padding-left:20px;line-height:1.6;font-size:12px}
 .pb-steps li{margin:2px 0;color:var(--muted)}

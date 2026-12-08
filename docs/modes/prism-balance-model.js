@@ -49,13 +49,14 @@ P.openBothEyes=function(){for(const e of eyes){this.phoro.occ[e]=false;if(this.p
 P.balOpen=function(){const B=this.balance;if(!B)return;this.openBothEyes();if(B.method==='vpd'){if(B.opened)return this.say('已經霧視過；再加會過度霧視。');for(const e of eyes)this.phoro[e].s=clamp(q(this.phoro[e].s+1),-20,20);B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};return this.say('驗光師：「請兩眼都張開。」雙眼打開，兩眼各加 +1.00D 霧視。');}
  B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};return this.say('驗光師：「請兩眼都張開，看紅綠視標。」雙眼打開、不霧視，給最佳視力上一行大小的紅綠視標。');};
 P.balCheck07=function(){const B=this.balance;if(!B||B.method!=='vpd')return;if(!B.opened)return this.say('請先雙眼打開並加 +1.00D 霧視。');B.checked07=true;const v=Math.max(...eyes.map(e=>this.binocularEyeVA(e)));
- return this.say('驗光師：「看得到 0.7 這一行嗎？」病患：「'+(v>=.7?'很清楚。':v>=.4?'有點模糊，但還認得出來。':'太模糊了，看不出來。')+'」'+(v>=.7?'（霧視不足）':v<.4?'（霧視過多）':''));};
+ // The shared VA curve puts +1.00D fog near 0.3; the course expects the 0.7 line to be blurred but still
+ // legible at that fog, so legibility of this one line is judged from ~0.25 upward.
+ return this.say('驗光師：「看得到 0.7 這一行嗎？」病患：「'+(v>=.7?'很清楚。':v>=.25?'有點模糊，但還認得出來。':'太模糊了，看不出來。')+'」');};
 P.balPlacePrism=function(){const B=this.balance;this.setPrism('OD','v',3);this.setPrism('OS','v',-3);this.prismOf('OD').h=0;this.prismOf('OS').h=0;if(B)B.sawTwo=false;return this.say('驗光師：「請閉上眼睛。」右眼放 3Δ BU、左眼放 3Δ BD。');};
 P.balPrismPlaced=function(){const a=this.prismOf('OD'),b=this.prismOf('OS');return a.v>0&&b.v<0;};
 P.balAskTwo=function(){const B=this.balance;if(!B)return;const v=this.viewState(),q=B.method==='vpd'?'驗光師：「請睜開眼睛，是否看到兩行視標？」':'驗光師：「請睜開眼睛，是否看到 2 個紅綠視標？」';
  if(v.mode==='diplopia'&&v.vertical){B.sawTwo=true;return this.say(q+'病患：「有，一個在上、一個在下。」');}
- if(v.mode==='mono')return this.say(q+'病患：「只看到一個。」（只有一眼開放：確認雙眼都打開）');
- return this.say(q+'病患：「只看到一個。」（確認雙眼都打開，再雙眼等量加大垂直稜鏡）');};
+ return this.say(q+'病患：「只看到一個。」');};
 const clarityAnswer=d=>Math.abs(d)<.12?'equal':d<0?'first':'second';
 P.balCompare=function(){const B=this.balance;if(!B||B.method!=='vpd')return;const o=this.verticalOrder();if(!B.sawTwo||!o)return this.say('先確認病患看到上下兩行（雙眼打開、放垂直稜鏡）。');
  const d=this.binocularBlur(o.top)-this.binocularBlur(o.bottom),a=clarityAnswer(d),ans=a==='equal'?'equal':a==='first'?'top':'bottom',clear=ans==='top'?o.top:ans==='bottom'?o.bottom:null;

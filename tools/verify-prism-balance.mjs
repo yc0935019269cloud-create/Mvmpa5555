@@ -37,7 +37,7 @@ check(found,'a seeded equal-VA case exists with a binocular imbalance');const vp
 vpd.startBalance('pdd');check(!vpd.balance&&/選錯方法/.test(vpd.message),'wrong method is rejected with the reason');
 vpd.startBalance('vpd');check(vpd.balance?.method==='vpd','equal VA starts vertical prism dissociation');
 const before={OD:vpd.lens('OD').s,OS:vpd.lens('OS').s};vpd.balOpen();check(vpd.lens('OD').s===before.OD+1&&vpd.lens('OS').s===before.OS+1&&eyes.every(e=>vpd.eyeOpen(e)),'both eyes open and fogged +1.00D');
-vpd.balCheck07();check(/0\.7/.test(vpd.message)&&vpd.balance.checked07,'0.7 single line is checked');
+vpd.balCheck07();check(/0\.7/.test(vpd.message)&&vpd.balance.checked07,'0.7 single line is checked');check(/有點模糊/.test(vpd.message),'after +1.00D fog the 0.7 line is blurred but legible');
 vpd.balAskTwo();check(!vpd.balance.sawTwo,'without prism the patient sees one line');
 vpd.balPlacePrism();check(/請閉上眼睛/.test(vpd.message)&&vpd.prismOf('OD').v===3&&vpd.prismOf('OS').v===-3,'OD 3Δ BU / OS 3Δ BD placed');
 vpd.balAskTwo();check(vpd.balance.sawTwo&&/一個在上/.test(vpd.message),'patient confirms two lines');
