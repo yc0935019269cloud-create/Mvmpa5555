@@ -64,4 +64,21 @@ pdd.balRecord();check(!pdd.hasLoosePrism()&&pdd.records.OS.bal,'PDD removes pris
 pdd.ouFog();pdd.quickOU();check(pdd.records.OS.ou&&pdd.balanceSteps().every(s=>s[1]),'PDD OU MPMVA recorded and all steps checked off');
 // existing flows are untouched by default
 const plain=new Practice({seed:26026,truth:{OD:{s:-2,c:-1,a:180},OS:{s:-1.5,c:-.75,a:90}}});check(!plain.balance&&!plain.hasLoosePrism()&&plain.missing().length>0,'new cases start with no balance or prism state');
+// --- patient answers (2026-12-08 answers fix): 1/2 comparison never leads past the endpoint ---
+{const {stages}=ctx.RefractionPractice,T={OD:{s:-2,c:-1,a:180},OS:{s:-1.5,c:-.75,a:90}};
+ const mono=(stage)=>{const g=new Practice({seed:5,truth:T,variability:'ideal'});g.stage=stages.findIndex(s=>s.id===stage);g.enter();return g;};
+ let g=mono('OD.mp2');setRx(g,'OD',T.OD);g.compareSphere();check(/鏡片 1：−2\.25.*鏡片 2：−2\.00/.test(g.message),'monocular compare: lens 1 = 0.25D more minus, lens 2 = current');
+ check(/第一片變黑、變小/.test(g.message),'at the monocular endpoint the more-minus lens is darker/smaller (keep current)');
+ setRx(g,'OD',{...T.OD,s:-1.75});g.compareSphere();check(/第一片比較清楚/.test(g.message),'0.25D under-minus: the more-minus lens 1 is clearer');
+ setRx(g,'OD',{...T.OD,s:1});g.compareSphere();check(!/變黑/.test(g.message)&&/看不太清楚/.test(g.message),'heavy fog never reports darker/smaller');
+ setRx(g,'OD',T.OD);const clear=g.acuity();g.setJccMode('A');check(g.acuity()<clear,'a JCC left in front of the eye lowers VA');g.setJccMode('off');
+ g=mono('OD.jcc');setRx(g,'OD',{s:-1,c:-1,a:175});g.setJccMode('A');check(/都很模糊/.test(g.askJCC())&&g.hist.OD.jccA===0,'JCC while fogged ≥0.75D: patient cannot judge, comparison not counted');
+ const ou=new Practice({seed:9,truth:T,variability:'ideal',bcva:{OD:1.2,OS:1.2}});for(const e of eyes){setRx(ou,e,T[e]);ou.phoro.occ[e]=false;ou.phoro[e].aux='O';}
+ ou.ouCompare();check(/各 −0\.25D/.test(ou.message)&&/第一片變黑、變小/.test(ou.message),'OU compare at the endpoint: more-minus lens darker/smaller');
+ ou.ouStep(.25);ou.ouCompare();check(/第一片比較清楚/.test(ou.message),'OU compare 0.25D plus of endpoint: more-minus lens clearer');ou.ouStep(-.25);
+ ou.ouAskDuo();check(/差不多/.test(ou.message),'OU red-green at the endpoint is equal');ou.ouStep(.5);ou.ouAskDuo();check(/紅色/.test(ou.message),'OU red-green with excess plus: red clearer');ou.ouStep(-.5);
+ ou.setPrism('OD','v',3);ou.ouAskDuo();check(/移開稜鏡/.test(ou.message),'OU red-green blocked while prism is in');ou.clearPrisms();
+ const b=new Practice({seed:9,truth:T,variability:'ideal',bcva:{OD:1.2,OS:1.2}});for(const e of eyes){setRx(b,e,T[e]);b.records[e].mp2={rx:b.lens(e),va:b.acuity(e)};}b.startBalance('vpd');b.balOpen();
+ b.setPrism('OD','h',10);b.setPrism('OS','h',10);b.balAskTwo();check(/一左一右/.test(b.message)&&!b.balance.sawTwo,'horizontal diplopia is reported as side by side, not two rows');b.clearPrisms();
+ b.balPlacePrism();b.setOcc('OD',true);b.setOcc('OS',true);b.balAskTwo();check(/看不到/.test(b.message)&&!b.balance.sawTwo,'both eyes occluded: patient sees nothing');}
 console.log(`${count} prism/balance checks passed.`);

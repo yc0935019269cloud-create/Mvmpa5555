@@ -52,14 +52,18 @@ P.balOpen=function(){const B=this.balance;if(!B)return;this.openBothEyes();if(B.
 P.balanceAutoOpen=function(){const B=this.balance;if(!B||B.opened)return false;if(!this.phoro.aperture||!eyes.every(e=>!this.phoro.occ[e]&&!['OC','PH','RG'].includes(this.phoro[e].aux)))return false;
  if(B.method==='vpd'&&!eyes.every(e=>this.lens(e).s>=B.start[e].s+1-1e-6))return false;B.opened=true;B.base={OD:this.lens('OD').s,OS:this.lens('OS').s};
  this.say(B.method==='vpd'?'已在儀器上雙眼打開並各加 +1.00D 霧視。':'已在儀器上雙眼打開。');return true;};
-P.balCheck07=function(){const B=this.balance;if(!B||B.method!=='vpd')return;if(!B.opened)return this.say('請先雙眼打開並加 +1.00D 霧視。');B.checked07=true;const v=Math.max(...eyes.map(e=>this.binocularEyeVA(e)));
+P.balCheck07=function(){const B=this.balance;if(!B||B.method!=='vpd')return;if(!B.opened)return this.say('請先雙眼打開並加 +1.00D 霧視。');const open=eyes.filter(e=>this.eyeOpen(e));if(!open.length)return this.say('驗光師：「看得到 0.7 這一行嗎？」病患：「兩眼都被遮住，什麼都看不到。」');
+ // Only eyes that are actually open contribute (an occluded unfogged eye must not make the line "very clear").
+ B.checked07=true;const v=Math.max(...open.map(e=>this.binocularEyeVA(e)));
  // The shared VA curve puts +1.00D fog near 0.3; the course expects the 0.7 line to be blurred but still
  // legible at that fog, so legibility of this one line is judged from ~0.25 upward.
  return this.say('驗光師：「看得到 0.7 這一行嗎？」病患：「'+(v>=.7?'很清楚。':v>=.25?'有點模糊，但還認得出來。':'太模糊了，看不出來。')+'」');};
 P.balPlacePrism=function(){const B=this.balance;this.setPrism('OD','v',3);this.setPrism('OS','v',-3);this.prismOf('OD').h=0;this.prismOf('OS').h=0;if(B)B.sawTwo=false;return this.say('驗光師：「請閉上眼睛。」右眼放 3Δ BU、左眼放 3Δ BD。');};
 P.balPrismPlaced=function(){const a=this.prismOf('OD'),b=this.prismOf('OS');return a.v>0&&b.v<0;};
 P.balAskTwo=function(){const B=this.balance;if(!B)return;const v=this.viewState(),q=B.method==='vpd'?'驗光師：「請睜開眼睛，是否看到兩行視標？」':'驗光師：「請睜開眼睛，是否看到 2 個紅綠視標？」';
- if(v.mode==='diplopia'&&v.vertical){B.sawTwo=true;return this.say(q+'病患：「有，一個在上、一個在下。」');}
+ if(v.mode==='diplopia'&&v.vertical){B.sawTwo=true;return this.say(q+'病患：「'+(v.horizontal?'有兩個，一個在上、一個在下，但也左右錯開。':'有，一個在上、一個在下。')+'」');}
+ if(v.mode==='diplopia')return this.say(q+'病患：「看到兩個，但是一左一右，不是上下。」');
+ if(v.mode==='none')return this.say(q+'病患：「兩眼都被遮住，什麼都看不到。」');
  return this.say(q+'病患：「只看到一個。」');};
 const clarityAnswer=d=>Math.abs(d)<.12?'equal':d<0?'first':'second';
 P.balCompare=function(){const B=this.balance;if(!B||B.method!=='vpd')return;const o=this.verticalOrder();if(!B.sawTwo||!o)return this.say('先確認病患看到上下兩行（雙眼打開、放垂直稜鏡）。');
@@ -87,8 +91,13 @@ P.ouStep=function(d){for(const e of eyes)this.phoro[e].s=clamp(q(this.phoro[e].s
 P.ouFog=function(){const B=this.balance;if(B)B.ouFogged=true;this.openBothEyes();for(const e of eyes)this.phoro[e].s=clamp(q(this.phoro[e].s+.75),-20,20);this.say('雙眼各加 +0.75D 霧視，再逐格減正。');};
 P.ouBlocked=function(){if(this.hasLoosePrism())return '請先移開稜鏡，再做雙眼 MPMVA。';if(this.viewState().mode!=='fused')return '請雙眼都打開再做雙眼 MPMVA。';return '';};
 P.ouReadVA=function(){const b=this.ouBlocked();if(b)return this.say(b);if(this.balance)this.balance.ouReads++;const v=this.binocularVA();this.say(`病患（雙眼）：目前 VA ${fmt(v)}。`);return v;};
-P.ouCompare=function(){const b=this.ouBlocked();if(b)return this.say(b);if(this.balance)this.balance.ouReads++;const L=e=>this.lens(e),sh=(d)=>[{...L('OD'),s:L('OD').s+d},{...L('OS'),s:L('OS').s+d}],v1=this.binocularVA(...sh(.25)),v2=this.binocularVA(...sh(-.25));
- return this.say(`雙眼鏡片 1：+0.25D；鏡片 2：−0.25D。病患：「${v1>v2?'第一片比較清楚。':v2>v1?'第二片比較清楚。':'第二片變黑變小，沒有比較清楚。'}」`);};
+P.ouCompare=function(){const b=this.ouBlocked();if(b)return this.say(b);if(this.balance)this.balance.ouReads++;const L=e=>this.lens(e),sh=(d)=>[{...L('OD'),s:L('OD').s+d},{...L('OS'),s:L('OS').s+d}],l1=sh(-.25),v1=this.binocularVA(...l1),v2=this.binocularVA();
+ // Same rule as the monocular compare (2026-12-08 fix): lens 1 = both eyes −0.25D, lens 2 = current.
+ const over=eyes.some((e,i)=>this.binocularResidual(e,l1[i]).M< -.1),best=Math.max(...eyes.map(e=>this.vaCap(e)));
+ const ans=v1>v2+1e-9?'第一片比較清楚。':v2>v1+1e-9?'第二片比較清楚。':over?'兩片讀到一樣多；第一片變黑、變小，沒有比較清楚。':v2>=best-1e-9?'兩片差不多清楚。':'兩片差不多，都還看不太清楚。';
+ return this.say(`雙眼鏡片 1：各 −0.25D；鏡片 2：目前度數。病患：「${ans}」`);};
+// OU MPMVA endpoint option on the course sheet: binocular red-green (both eyes open, no prism).
+P.ouAskDuo=function(){const b=this.ouBlocked();if(b)return this.say(b);const m=eyes.reduce((t,e)=>t+this.binocularResidual(e).M,0)/2,ans=m>.13?'紅色那邊比較清楚。':m<-.13?'綠色那邊比較清楚。':'兩邊差不多清楚。';return this.say('驗光師：「兩眼一起看，紅色和綠色哪一邊的字比較清楚？」病患：「'+ans+'」');};
 P.ouRecord=function(){const b=this.ouBlocked();if(b)return this.say(b);const B=this.balance;if(B&&!B.recorded)return this.say('請先記錄雙眼平衡度數。');const v=this.binocularVA();for(const e of eyes)this.records[e].ou={rx:this.lens(e),va:v,vaText:fmt(v),at:Date.now()};if(B)B.done=true;return this.say(`雙眼 MPMVA 已記錄：OD ${O.fmtRx(this.lens('OD'))}；OS ${O.fmtRx(this.lens('OS'))} · 雙眼 VA ${fmt(v)}。`);};
 // Assisted: most plus equal shift for both eyes that keeps the best binocular VA.
 P.quickOU=function(){const b=this.ouBlocked();if(b)return this.say(b);const L=e=>this.lens(e);let best=-1,shift=0;for(let i=-16;i<=16;i++){const d=i/4,v=this.binocularVA({...L('OD'),s:L('OD').s+d},{...L('OS'),s:L('OS').s+d});if(v>best+1e-9||(Math.abs(v-best)<1e-9&&d>shift)){best=v;shift=d;}}

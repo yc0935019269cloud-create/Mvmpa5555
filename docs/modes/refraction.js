@@ -20,7 +20,7 @@ function renderPhase(){const d=game.def,p=d.phase;chart=p==='duo'?'duo':p==='jcc
  // 2026-12-08：#phase-tools 只放操作鈕（扣工作距離、霧視、核對 VA、比較鏡片、問紅綠）；教學提示文字照 10-27 規定不放。
  if(p==='wd')html=`<div id="wd-values"></div><button data-action="wd" class="primary">雙眼球面扣除 ${game.wdD.toFixed(2)}D</button>`;
  if(p==='va')html='<div id="net-va" class="notice"></div>';
- if(['mp1','mp2'].includes(p))html=`<div class="phase-buttons"><button data-action="fog">加 ${p==='mp1'?'+0.75':'+0.50'}D 霧視</button><button data-action="read">直接核對 VA</button><button data-action="sphere" style="grid-column:1/-1">比較球面 1／2（±0.25D）</button></div>`;
+ if(['mp1','mp2'].includes(p))html=`<div class="phase-buttons"><button data-action="fog">加 ${p==='mp1'?'+0.75':'+0.50'}D 霧視</button><button data-action="read">直接核對 VA</button><button data-action="sphere" style="grid-column:1/-1">比較球面 1／2（−0.25D／目前）</button></div>`;
  if(p==='duo')html='<div class="phase-buttons"><button data-action="duo">問紅綠</button><button data-action="read">核對 VA</button></div>';
  if(p==='done'){html='<button data-action="record-download">下載完整紀錄</button>';$('records-inline').hidden=false;}
  $('phase-tools').innerHTML=html;$('record').hidden=['wd','va','done'].includes(p);$('advance').hidden=p==='done';$('retinoscopy-panel').hidden=false;$('subjective-panel').hidden=p==='ret'||p==='wd';
