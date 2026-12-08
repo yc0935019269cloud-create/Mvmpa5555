@@ -25,7 +25,7 @@ function renderPhase(){const d=game.def,p=d.phase;chart=p==='duo'?'duo':p==='jcc
  if(p==='done'){html='<button data-action="record-download">下載完整紀錄</button>';$('records-inline').hidden=false;}
  $('phase-tools').innerHTML=html;$('record').hidden=['wd','va','done'].includes(p);$('advance').hidden=p==='done';$('retinoscopy-panel').hidden=false;$('subjective-panel').hidden=p==='ret'||p==='wd';
 }
-function update(){if(!game)return;const d=game.def,p=d.phase;if(lastStage!==game.stage){lastStage=game.stage;renderPhase();$('steps').innerHTML=stages.map((s,i)=>`<li class="${i===game.stage?'current':i<game.stage?'past':''}" ${i===game.stage?'aria-current="step"':''}>${i<game.stage?'✓ ':''}${s.title}</li>`).join('');}
+function update(){if(!game)return;const d=game.def,p=d.phase;if(lastStage!==game.stage){lastStage=game.stage;clearTranscript();renderPhase();$('steps').innerHTML=stages.map((s,i)=>`<li class="${i===game.stage?'current':i<game.stage?'past':''}" ${i===game.stage?'aria-current="step"':''}>${i<game.stage?'✓ ':''}${s.title}</li>`).join('');}
  $('stage-title').textContent=d.title;$('phase-counter').textContent=`STEP ${String(game.stage+1).padStart(2,'0')} / ${stages.length}`;$('active-label').textContent=game.activeEye==='OD'?'右眼 OD':'左眼 OS';
  for(const e of eyes){const l=game.phoro[e];$('readout-'+e).textContent=`${e==='OD'?'右眼 OD':'左眼 OS'} · ${O.fmtRx(l)}\n${game.phoro.occ[e]?'遮蓋':'開放'} · 輔助 ${l.aux}`;$('eye-'+e).setAttribute('aria-pressed',e===game.activeEye);}
  $('response').textContent=game.message;$('zoom-response').textContent=game.message;$('requirements').textContent=game.done?'本輪已完成。':game.missing().length?'下一步前：'+game.missing().join('、'):'已具備記錄與操作條件，可完成此步。';

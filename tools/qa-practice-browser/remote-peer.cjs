@@ -35,7 +35,8 @@ const fs=require('fs');fs.mkdirSync(SHOTS,{recursive:true});
   await key(phone,'chart:28');await both('s=>s.chart===28','chart 28');for(const m of ['horizontal','vertical','single']){await key(phone,m);await both(`s=>s.mask==='${m}'`,m);}
   await key(phone,'right');await both('s=>s.col===1','right');await key(phone,'down');await both('s=>s.row===1','down');
   await key(phone,'chart:6');await key(phone,'rg');await both('s=>s.chart===6&&s.rg','rg');
-  await phone.locator('#main-power').tap();await both('s=>!s.power','power off');await phone.locator('#main-power').tap();await both('s=>s.power&&s.chart===1','power on');
+  // 2026-12-08 phone fit: main power is inside the ⋯ menu on the phone remote (anti-mistouch).
+  await phone.locator('#remote-more>summary').tap();await phone.locator('#main-power').tap();await both('s=>!s.power','power off');await phone.locator('#main-power').tap();await both('s=>s.power&&s.chart===1','power on');await phone.locator('#remote-more .remote-more-close').tap();
   await key(phone,'chart:12');await both('s=>s.chart===12','chart 12');
   log(`Commands over PeerJS: 8 charts, 3 masks, arrows, R/G, main power all applied on screen and mirrored back; round trip ms ${rtts.join('/')} (max ${Math.max(...rtts)})`);
   await screen.screenshot({path:SHOTS+'02-screen-linked-1280.png'});await phone.screenshot({path:SHOTS+'03-phone-linked-390.png',fullPage:true});

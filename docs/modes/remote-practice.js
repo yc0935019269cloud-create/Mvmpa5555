@@ -1,6 +1,6 @@
 // 2D 驗光頁「遙控練習模式」（2026-12-08）：驗光頁自己當 ACP-8 投影幕主機（配對碼／QR，沿用 remote.js 的 ACP8Link 連線層與協定），
 // 手機開 remote.html?role=remote 換視標。開關關閉時不載入任何額外程式，畫面與回答完全照舊。
-(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261210-1';
+(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261211-1';
 const PREF='clinic.2d.remote-practice.on',CODE_KEY='clinic.2d.remote-practice.code',ACP_KEY='clinic.2d.remote-practice.acp',PROG_KEY='clinic.acp8.programs.v1';
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch{}return null;};
 const toggle=$('remote-practice-toggle');let active=false,model=null,host=null,detach=null,libs=null,dock=null,homes=[];

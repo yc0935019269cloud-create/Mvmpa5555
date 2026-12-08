@@ -38,7 +38,8 @@ async (page) => {
  await remote.locator('[data-key="chart:6"]').click();await both('s=>s.chart===6&&!s.rg','chart 6');await remote.locator('[data-key="rg"]').click();await both('s=>s.rg','rg on');
  await remote.locator('[data-key="rg"]').click();await both('s=>!s.rg','rg off');report.push('R/G toggled on and off');
  // Program: begin programming from remote, write 2 steps, then step forward/backward.
- await remote.getByText('操作與程序設定',{exact:true}).click();await remote.locator('#edit-program').click();await both('s=>s.armed','armed');
+ // 2026-12-08 phone fit: program settings are inside the ⋯ menu on ?role=remote.
+ await remote.locator('#remote-more>summary').click();await remote.getByText('操作與程序設定',{exact:true}).click();await remote.locator('#edit-program').click();await both('s=>s.armed','armed');await remote.locator('#remote-more .remote-more-close').click();
  for(const k of ['program-next','chart:2','program-next','chart:9','program-next','reset'])await remote.locator(`[data-key="${k}"]`).click();
  await both('s=>!s.editing&&!s.armed&&s.steps===2','program written');
  await remote.locator('[data-key="program-next"]').click();await both('s=>s.chart===2&&s.step===0','program step 1');
@@ -46,8 +47,9 @@ async (page) => {
  await remote.locator('[data-key="program-prev"]').click();await both('s=>s.chart===2&&s.step===0','program back');
  report.push('Program written from remote (2 steps); PROGRAM ▲/▼ stepped forward and back on screen');
  await remote.locator('[data-key="light"]').click();await both('s=>!s.lamp','light off');await remote.locator('[data-key="chart:3"]').click();await both('s=>s.lamp&&s.chart===3','light wake');
- await remote.locator('#main-power').click();await both('s=>!s.power','power off');await remote.locator('[data-key="chart:7"]').click();await screen.waitForTimeout(300);if(await screen.evaluate(()=>remoteModel.chart)!==3)throw Error('Remote operated while power off');
- await remote.locator('#main-power').click();await both('s=>s.power&&s.chart===1','power on');report.push('LIGHT and main power commands synced; keys ignored while power off');
+ // 2026-12-08 phone fit: on ?role=remote the main power lives in the ⋯ menu (anti-mistouch); open it, then close it before using keys.
+ await remote.locator('#remote-more>summary').click();await remote.locator('#main-power').click();await both('s=>!s.power','power off');await remote.locator('#remote-more .remote-more-close').click();await remote.locator('[data-key="chart:7"]').click();await screen.waitForTimeout(300);if(await screen.evaluate(()=>remoteModel.chart)!==3)throw Error('Remote operated while power off');
+ await remote.locator('#remote-more>summary').click();await remote.locator('#main-power').click();await both('s=>s.power&&s.chart===1','power on');await remote.locator('#remote-more .remote-more-close').click();report.push('LIGHT and main power commands synced; keys ignored while power off');
  // Whitelist and single-remote rules.
  await remote.evaluate(c=>{const ch=new BroadcastChannel('clinic.acp8.remote.v1.'+c);ch.postMessage({v:1,from:remoteLink.id,seq:999,type:'press',key:'chart:99'});ch.postMessage({v:1,from:remoteLink.id,type:'eval',code:'alert(1)'});ch.postMessage({v:2,from:remoteLink.id,type:'press',key:'chart:5'});ch.postMessage('chart:5');ch.close();},CODE);
  await screen.waitForTimeout(400);if(await screen.evaluate(()=>remoteModel.chart)!==1)throw Error('Screen accepted a non-whitelisted command');

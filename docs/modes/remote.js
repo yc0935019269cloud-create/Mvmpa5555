@@ -151,8 +151,28 @@ if(role!=='solo'){
   addEventListener('pagehide',()=>{link.send({v:LINK_VERSION,type:'closed'});net?.close();});setInterval(status,1000);status();
   globalThis.remoteLink={role,code,token,joinURL,get peer(){return peer;},transport:link.kind,get netState(){return netState;},get clients(){return net?net.clients.map(c=>({id:c.id,ok:c.ok})):[];}};
  }else{
+  // 手機遙控器一屏（2026-12-08，只在 ?role=remote）：照片裁到按鍵區並依可視高度縮放；熱區放大到整格（排列照實物不動）；
+  // 頁首導覽、主電源、改用單機、程序設定收進「⋯」防誤觸；按鍵閃光／震動回饋，沒送到投影幕時明確提示重按。
+  const fit=(()=>{const photo=document.querySelector('.remote-photo'),VB=[122,240,268,672];photo.setAttribute('viewBox',VB.join(' '));
+   const xs=[162,224,286,347];chartKeys.forEach((key,i)=>{if(!key)return;const row=Math.floor(i/4),col=i%4,cx=xs[col],cy=ys[row],up=row?(cy-ys[row-1])/2:28,down=row<ys.length-1?(ys[row+1]-cy)/2:31,left=col?(cx-xs[col-1])/2:31,right=col<3?(xs[col+1]-cx)/2:31;
+    const el=photo.querySelector(`[data-key="${typeof key==='number'?'chart:'+key:key}"]`);el.setAttribute('x',cx-left);el.setAttribute('width',left+right);el.setAttribute('y',cy-2-up);el.setAttribute('height',up+down);el.setAttribute('rx',6);});
+   const more=document.createElement('details');more.id='remote-more';
+   more.innerHTML='<summary aria-label="更多：主電源、導覽、單機模式、程序設定">⋯</summary><div class="remote-more-body"><p class="muted">不常用的操作收在這裡，避免單手操作時誤觸。</p><div class="remote-more-nav"></div><button type="button" class="remote-more-close">收起選單</button></div>';
+   const box=more.querySelector('.remote-more-body'),nav=more.querySelector('.remote-more-nav'),close=more.querySelector('.remote-more-close');
+   box.insertBefore($('main-power'),nav);nav.append(...document.querySelectorAll('header nav a'),document.querySelector('#link-panel a[href="remote.html"]'),$('key-hints').closest('label'));
+   document.querySelectorAll('.projector>details').forEach(d=>box.insertBefore(d,close));close.onclick=()=>{more.open=false;};
+   const note=document.createElement('div');note.id='remote-notice';note.setAttribute('role','alert');note.hidden=true;$('link-panel').append(more,note);
+   let timer=0;const notice=(text,kind='',ms=0)=>{clearTimeout(timer);note.textContent=text;note.className=kind;note.hidden=!text;if(ms)timer=setTimeout(()=>{note.hidden=true;note.textContent='';},ms);};
+   const flash=(el,cls)=>{if(!el)return;el.classList.remove('sent','lost');void el.getBoundingClientRect();el.classList.add(cls);clearTimeout(el._flash);el._flash=setTimeout(()=>el.classList.remove(cls),cls==='lost'?1200:260);};
+   const buzz=p=>{try{navigator.vibrate?.(p);}catch{}};
+   // Fit the whole key area into the space left under the status bar (visual viewport height on phones), keeping the photo's aspect ratio.
+   const size=()=>{photo.style.width=photo.style.height='';const top=photo.getBoundingClientRect().top+scrollY,avail=(globalThis.visualViewport?.height||innerHeight)-top-12,maxW=$('remote-host').clientWidth-8;
+    let h=Math.max(300,avail),w=h*VB[2]/VB[3];if(w>maxW){w=maxW;h=w*VB[3]/VB[2];}photo.style.width=w.toFixed(1)+'px';photo.style.height=h.toFixed(1)+'px';};
+   addEventListener('resize',size);globalThis.visualViewport?.addEventListener('resize',size);if(globalThis.ResizeObserver){const ro=new ResizeObserver(size);['link-panel','remote-state'].forEach(id=>ro.observe($(id)));ro.observe(document.querySelector('.remote-studio .status'));}size();
+   return {notice,flash,buzz,size};})();
   $('chart-name').textContent='尚未連上投影幕';$('remote-message').textContent='';$('remote-state').textContent='';
-  if(!validCode(code)){$('link-join').hidden=false;lamp(false,'請輸入投影幕上的 6 位數配對碼');$('link-join').onsubmit=e=>{e.preventDefault();const v=$('link-code-input').value.trim();if(validCode(v))location.search='?role=remote&code='+v;else lamp(false,'配對碼是 6 位數字');};}
+  if(!validCode(code)){$('link-join').hidden=false;lamp(false,'請輸入投影幕上的 6 位數配對碼');$('link-join').onsubmit=e=>{e.preventDefault();const v=$('link-code-input').value.trim();if(validCode(v))location.search='?role=remote&code='+v;else lamp(false,'配對碼是 6 位數字');};
+   $('remote-host').addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(!k)return;fit.flash(k,'lost');fit.buzz([40,60,40]);fit.notice('尚未配對：請先輸入投影幕上的配對碼，這次按鍵沒有送出。','bad',4000);});}
   else{
    $('link-code').textContent='配對碼 '+code;
    let token=params.get('k');if(TOKEN.test(token||''))store('clinic.acp8.link.'+code,token);else token=store('clinic.acp8.link.'+code);if(!TOKEN.test(token||''))token='';
@@ -170,8 +190,19 @@ if(role!=='solo'){
     else if(m.type==='token'&&m.to===me&&TOKEN.test(m.k||'')){token=m.k;pending=false;store('clinic.acp8.link.'+code,token);history.replaceState(null,'','?role=remote&code='+code+'&k='+token);}
     else if(m.type==='closed')lastState=0;
     else if(m.type==='state'&&m.state&&typeof m.state==='object'){if(m.peer&&m.peer!==me){busy=true;return status();}busy=false;pending=false;lastState=Date.now();
-     if(Number.isInteger(m.ack)){lastAck=Math.max(lastAck,m.ack);if(sentAt.has(m.ack)){lastRtt=Math.round(performance.now()-sentAt.get(m.ack));sentAt.delete(m.ack);}}state=m.state;display(state);}
+     if(Number.isInteger(m.ack)){lastAck=Math.max(lastAck,m.ack);if(sentAt.has(m.ack)){lastRtt=Math.round(performance.now()-sentAt.get(m.ack));sentAt.delete(m.ack);}}state=m.state;display(state);ackFeedback(m);}
     status();};
+   // Key feedback: flash + short buzz when sent; when the link is down (or the screen never acks this exact press) say plainly that it must be pressed again.
+   let want=null,waitT=0;
+   const keyFeedback=(el,label)=>{const on=!busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT,s=seq;clearTimeout(waitT);
+    if(!on){want={seq:s,label,lost:true};fit.flash(el,'lost');fit.buzz([40,60,40]);fit.notice((denied?'投影幕拒絕了連線':busy?'投影幕正被另一個遙控器使用':pending?'等待電腦按「允許」中':'未連上投影幕')+'：「'+label+'」沒有送出，連上後請重按。','bad');return;}
+    want={seq:s,label,lost:false};fit.flash(el,'sent');fit.buzz(12);
+    waitT=setTimeout(()=>{if(want?.seq===s&&!want.lost){want.lost=true;fit.flash(el,'lost');fit.notice('投影幕沒有回應：「'+label+'」可能沒送到，請確認連線後重按。','bad');}},2500);};
+   function ackFeedback(m){if(!want)return;if(m.ack===want.seq){if(want.lost)fit.notice('「'+want.label+'」已送達投影幕。','ok',2000);clearTimeout(waitT);want=null;}
+    else if(want.lost){fit.notice('已重新連線。剛才「'+want.label+'」沒送到，請重按。','warn',5000);want=null;}}
+   $('remote-host').addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k)keyFeedback(k,k.getAttribute('aria-label'));});
+   $('remote-host').addEventListener('keydown',e=>{const k=e.target.closest('[data-key]');if(k&&['Enter',' '].includes(e.key))keyFeedback(k,k.getAttribute('aria-label'));});
+   $('main-power').addEventListener('click',()=>keyFeedback(null,'主電源'));
    if(bc)bc.onmessage=onMessage;
    libs.then(([peerOk])=>{if(denied)return;if(!peerOk){netState='failed';return status();}net=ACP8Link.transports.peerClient(code,()=>token,{status(s){netState=s;status();},message:onMessage,open(){sendCommand({type:'hello'});}});status();});
    // Keep the phone awake while paired; on return from lock screen, reconnect at once and ask the screen for current state.
