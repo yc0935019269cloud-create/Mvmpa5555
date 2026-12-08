@@ -1,6 +1,6 @@
 // 2D 驗光頁「遙控練習模式」（2026-12-08）：驗光頁自己當 ACP-8 投影幕主機（配對碼／QR，沿用 remote.js 的 ACP8Link 連線層與協定），
 // 手機開 remote.html?role=remote 換視標。開關關閉時不載入任何額外程式，畫面與回答完全照舊。
-(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261211-1';
+(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261212-3';
 const PREF='clinic.2d.remote-practice.on',CODE_KEY='clinic.2d.remote-practice.code',ACP_KEY='clinic.2d.remote-practice.acp',PROG_KEY='clinic.acp8.programs.v1';
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch{}return null;};
 const toggle=$('remote-practice-toggle');let active=false,model=null,host=null,detach=null,libs=null,dock=null,homes=[];
@@ -38,7 +38,11 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
  const lamp=(on,text,bad)=>{$('rp-lamp').classList.toggle('on',on);$('rp-text').textContent=text;$('rp-link').classList.toggle('link-error',!!bad);};
  const status=()=>{if(closed)return;const on=!!peer&&Date.now()-peerSeen<PEER_TIMEOUT,asking=!!pending?.open;$('rp-request').hidden=!asking||on;$('rp-link').classList.toggle('rp-linked',on);
   lamp(on,on?'遙控器已連線':asking?'有手機以配對碼要求連線，請按「允許」':texts[netState],!on&&['service','unsupported','failed'].includes(netState));};
- const state=()=>({...L.stateMessage(model,ack),peer});
+ // 狀態附上檢影鏡摘要（手機握把顯示用）；不含處方或殘餘度數，也不含順／逆動。
+ const state=()=>{const m={...L.stateMessage(model,ack),peer},r=window.RetinoControl?.get();if(r)m.state={...m.state,retino:{phase:r.phase,on:r.on,eye:r.eye,angle:r.angle,active:r.active}};return m;};
+ // 手機當檢影鏡握把：套筒角度、掃描區手指位置交給 RetinoControl（檢影鏡階段四的入口）；移動中最多每 250 ms 回一次狀態。
+ let rAck=0,rPush=0;function retino(m){const R=window.RetinoControl;if(R){const p={};if(m.angle!==undefined)p.angle=m.angle;if(m.x!==undefined){p.point=[m.x,m.y??0];p.fresh=m.phase==='start';}if(m.phase==='end')p.release=true;R.set(p);}const now=Date.now();if(m.phase!=='move'||now-rAck>250){rAck=now;send(state());}}
+ const offRetino=window.RetinoControl?.on(()=>{if(closed||rPush||!peer||Date.now()-peerSeen>=PEER_TIMEOUT)return;rPush=setTimeout(()=>{rPush=0;if(!closed)send(state());},150);});
  function press(key){model.press(key);saveModel();send(state());redraw();}
  const reply=(src,m)=>src?src.send(m):bc?.send(m);
  function handle(m,src){if(closed||!L.validCommand(m))return;const now=Date.now();
@@ -47,7 +51,7 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
   if(Number.isInteger(m.seq)){const last=seen.get(m.from);if(last!==undefined&&m.seq<=last)return;seen.set(m.from,m.seq);}
   if(m.type==='bye'){peer=null;return status();}
   peer=m.from;peerSeen=now;ack=Number.isInteger(m.seq)?m.seq:null;
-  if(m.type==='press')press(m.key);else if(m.type==='power'){model.mainPower(m.resetHeld);saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
+  if(m.type==='press')press(m.key);else if(m.type==='retino')retino(m);else if(m.type==='power'){model.mainPower(m.resetHeld);saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
   ack=null;status();}
  if(bc)bc.onmessage=m=>handle(m,null);
  $('rp-allow').onclick=()=>{const c=pending;pending=null;if(c?.open){c.ok=true;c.send({v:VER,type:'token',to:c.from,k:token});c.send(state());}status();};
@@ -58,7 +62,7 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
   if(!peerOk){netState='failed';return status();}
   net=L.transports.peerHost(code,token,{status(s){if(closed)return;netState=s;status();if(s==='taken'){net?.close();ss(CODE_KEY,null);setTimeout(()=>{if(!closed){host?.close();host=startHost();}},800);}},message:handle,gone(c){if(pending===c)pending=null;status();}});status();});
  timers.push(setInterval(status,1000),setInterval(()=>{if(model.idle()){send(state());redraw();}},1000));status();
- const link={code,token,joinURL,get peer(){return peer;},get netState(){return netState;},get connected(){return !!peer&&Date.now()-peerSeen<PEER_TIMEOUT;},press,close(){if(closed)return;send({v:VER,type:'closed'});closed=true;timers.forEach(clearInterval);try{bc?.close();}catch{}net?.close();}};
+ const link={code,token,joinURL,get peer(){return peer;},get netState(){return netState;},get connected(){return !!peer&&Date.now()-peerSeen<PEER_TIMEOUT;},press,close(){if(closed)return;send({v:VER,type:'closed'});closed=true;offRetino?.();clearTimeout(rPush);timers.forEach(clearInterval);try{bc?.close();}catch{}net?.close();}};
  globalThis.remotePracticeLink=link;return link;}
 // ---------- page layout while the mode is on ----------
 function buildPanels(){const link=document.createElement('section');link.id='rp-link';link.className='panel rp-link';

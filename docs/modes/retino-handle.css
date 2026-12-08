@@ -1,0 +1,19 @@
+/* 手機當檢影鏡握把（2026-12-08，只在 remote.html?role=remote 的握把模式）。遙控器模式完全不受影響。 */
+.handle-mode #remote-host,.handle-mode .remote-studio .status,.handle-mode #remote-state{display:none!important}
+#retino-handle{display:grid;gap:8px;padding:2px 2px 0;width:100%;box-sizing:border-box}
+#retino-handle[hidden]{display:none}
+.rh-top{display:flex;gap:8px;align-items:center}
+#rh-back{min-height:44px;padding:0 12px;font-size:14px;white-space:nowrap;margin:0}
+#rh-status{flex:1;min-width:0;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.rh-sleeve-row{display:flex;align-items:center;gap:8px;justify-content:center}
+.rh-dir{font-size:12px;color:#a9bab4;white-space:nowrap}
+#rh-sleeve{flex:1 1 auto;max-width:230px;height:58px;position:relative;box-sizing:border-box;border:3px solid #83928c;border-radius:15px;background:linear-gradient(#e4e9df55,#303c3b00 45%,#020a0b77),repeating-linear-gradient(90deg,#b4c0b5 0 2px,#596b62 2px 5px,#2b3b35 5px 7px);background-position:0 0,var(--sleeve-offset,0px) 0;box-shadow:inset 10px 0 12px #15251eaa,inset -10px 0 12px #15251eaa,0 5px 8px #0006;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#rh-sleeve:before{content:'';position:absolute;top:-8px;left:calc(50% - 2px);width:4px;height:7px;border-radius:1px;background:var(--gold)}
+#rh-angle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);min-width:48px;text-align:center;color:#eaf2ef;font:600 14px ui-monospace,monospace;background:#15221fd0;border-radius:4px;padding:2px 4px;pointer-events:none}
+#rh-turn{min-height:52px;padding:0 10px;white-space:nowrap;margin:0}
+#rh-pad{position:relative;min-height:200px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(#3a2a24,#120d0b 72%);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#rh-pad svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rh-iris{fill:#46523f;opacity:.7}.rh-pupil{fill:#050606}#rh-streak{fill:#ffeebe8c}
+.rh-pad-hint{position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center;font-size:12px;color:#ffe2a8b0;pointer-events:none}
+.rh-off #rh-pad{opacity:.55}
+#rh-switch{width:100%;min-height:44px;margin:0 0 8px}
