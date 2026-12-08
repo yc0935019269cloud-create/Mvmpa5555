@@ -1,4 +1,5 @@
-.retino-hand{display:flex;align-items:center;gap:14px;margin:14px 0}#streak-dial{width:92px;height:92px;position:relative;flex-shrink:0;border:8px ridge #aeb7b6;border-radius:50%;background:repeating-conic-gradient(#a2a7a5 0 2deg,#323f45 2deg 10deg);box-shadow:0 6px 15px #0008;touch-action:none;cursor:grab}#streak-dial:active{cursor:grabbing}#streak-dial:before{content:'';position:absolute;inset:7px;border-radius:50%;background:#17272e;border:1px solid #879c9c}#streak-needle{position:absolute;left:9px;right:9px;height:4px;top:calc(50% - 2px);border-radius:5px;background:#ffdc8a;box-shadow:0 0 8px #ffdc8a;transform:rotate(-90deg)}#streak-value{position:absolute;bottom:9px;width:100%;text-align:center;color:#eaf2ef;font:11px ui-monospace,monospace;pointer-events:none}.retino-hand label{display:grid!important;gap:8px;font-size:12px}.retino-hand input{width:90px}.retino-hand+div{margin-top:10px}
+/* 2026-12-08 階段二：只保留橫式套筒（舊圓形轉輪樣式已移除，原本散在 practice-assist.css 的覆寫併到這裡） */
+.retino-hand{display:flex;align-items:center;gap:10px;margin:14px 0}#streak-dial{width:150px;height:48px;position:relative;flex-shrink:0;border:3px solid #83928c;border-radius:15px;background:linear-gradient(#e4e9df55,#303c3b00 45%,#020a0b77),repeating-linear-gradient(90deg,#b4c0b5 0 2px,#596b62 2px 5px,#2b3b35 5px 7px);background-position:0 0,var(--sleeve-offset,0px) 0;box-shadow:inset 10px 0 12px #15251eaa,inset -10px 0 12px #15251eaa,0 5px 8px #0006;touch-action:none;cursor:grab}#streak-dial:active{cursor:grabbing}#streak-dial:before{content:'';position:absolute;inset:-8px auto auto calc(50% - 2px);width:4px;height:7px;border:0;border-radius:1px;background:var(--gold)}#streak-needle{display:none}#streak-value{position:absolute;bottom:14px;left:calc(50% - 22px);min-width:44px;width:auto;text-align:center;color:#eaf2ef;font:11px ui-monospace,monospace;text-shadow:0 1px 4px #000,0 1px 3px #000;background:#15221fbd;border-radius:3px;pointer-events:none}.retino-hand label{display:grid!important;gap:8px;font-size:12px}.retino-hand input{width:90px}.retino-hand+div{margin-top:10px}
 
 /* 2026-12-08 階段一：檢影窗正下方的球／柱／軸 ±、套筒方向字、標題列暗室開關 */
 .retino-lens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 2px}
@@ -9,3 +10,8 @@
 .retino-lens button+output+button{grid-area:p}
 .dial-dir{font-size:11px;color:#a9bab4;white-space:nowrap;flex-shrink:0}
 #retinoscopy-panel .room-dim-toggle{margin:0;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+
+/* 階段二：勾選框放大成好點的大小；畫布可用鍵盤聚焦 */
+#retinoscopy-panel label.big-check{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 6px;margin:0;cursor:pointer}
+#retinoscopy-panel label.big-check input{width:22px;height:22px;margin:0;flex-shrink:0}
+#retino-canvas:focus-visible{outline:2px solid var(--gold);outline-offset:2px}

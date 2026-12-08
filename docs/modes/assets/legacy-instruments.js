@@ -480,7 +480,42 @@ class RetinoView {
     this.striae = Array.from({ length: 64 }, (_, i) => ({ a: (i / 64) * Math.PI * 2 + Math.sin(i * 12.9898 + game.patient.seed) * 0.05, l: 0.55 + ((Math.sin(i * 78.233 + game.patient.seed) * 43758.5453) % 1 + 1) % 1 * 0.45, d: i % 3 === 0 }));
     this.blink = 0;
     this.blinkAt = performance.now() + 2500 + Math.random() * 3000;
+    this.blinkOn = true; // 眨眼開關(關掉後不再眨眼,方便觀察)
+    // 2026-12-08 階段二(操作手感):停住時光條留在原位;idleHint 開啟時閒置會輕微擺動並提示「拖曳這裡掃描」
+    this.restS = 0.45;
+    this.idleHint = false;
+    this.lastInteract = 0;
+    // 只有光條真的掃過瞳孔中央才算一次掃描(每個手勢最多一次),點一下不算
+    this.sweepCount = 0;
+    this.onSweep = null; // (angle) => void
+    this.onAngle = null; // (angle) => void:兩指旋轉時交給頁面同步套筒;沒有就直接改 this.angle
+    this.prevS = null;
+    this.gestureSwept = false;
+    this.lastMoveAt = 0;
     if (canvas) this.bindPointer();
+  }
+
+  // 光條移到 s(手動:拖曳、鍵盤、外部握把)。跨過瞳孔中央(s 變號)才記一次掃描。
+  moveTo(s, { fresh = false } = {}) {
+    const now = performance.now();
+    s = Math.max(-1.1, Math.min(1.1, s));
+    if (fresh || now - this.lastMoveAt > 800) { this.prevS = null; this.gestureSwept = false; }
+    const p = this.prevS;
+    if (p !== null && p !== s && (p < 0 ? s >= 0 : s <= 0) && !this.gestureSwept) {
+      this.gestureSwept = true;
+      this.sweepCount++;
+      this.onSweep?.(this.angle);
+    }
+    this.prevS = s;
+    this.lastMoveAt = now;
+    this.lastInteract = now;
+    return s;
+  }
+
+  rotateBy(d) {
+    const a = ((Math.round(this.angle + d) - 1) % 180 + 180) % 180 + 1;
+    if (this.onAngle) this.onAngle(a); else this.angle = a;
+    this.lastInteract = performance.now();
   }
 
   bindPointer() {
@@ -489,17 +524,55 @@ class RetinoView {
       const r = c.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
     };
-    const setS = (e) => {
+    const sAt = (e) => {
       const p = pos(e);
       const phi = rad(this.angle + 90);
       const ux = Math.cos(phi), uy = -Math.sin(phi);
-      const s = ((p.x - W / 2) * ux + (p.y - H / 2) * uy) / 125;
-      this.manualS = Math.max(-1.1, Math.min(1.1, s));
+      return ((p.x - W / 2) * ux + (p.y - H / 2) * uy) / 125;
     };
-    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); setS(e); });
-    c.addEventListener('pointermove', (e) => { if (this.manualS !== null) setS(e); });
-    const end = () => { this.manualS = null; };
+    // 兩指旋轉光條:兩指連線的角度變化 = 光條角度變化(逆時針為正)
+    const pts = new Map();
+    let twist = null;
+    const lineAngle = () => { const [a, b] = [...pts.values()]; return Math.atan2(-(b.y - a.y), b.x - a.x) * 180 / Math.PI; };
+    c.addEventListener('pointerdown', (e) => {
+      c.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { twist = { last: lineAngle(), acc: 0 }; this.manualS = null; return; }
+      if (pts.size > 2 || twist) return;
+      this.manualS = this.moveTo(sAt(e), { fresh: true });
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (twist && pts.size === 2) {
+        const now = lineAngle();
+        twist.acc += ((now - twist.last + 540) % 360) - 180; twist.last = now;
+        const step = Math.trunc(twist.acc);
+        if (step) { twist.acc -= step; this.rotateBy(step); }
+        return;
+      }
+      if (this.manualS !== null) this.manualS = this.moveTo(sAt(e));
+    });
+    const end = (e) => {
+      pts.delete(e.pointerId);
+      if (this.manualS !== null) this.restS = this.manualS;
+      this.manualS = null;
+      if (pts.size === 0) twist = null;
+    };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    // 鍵盤:畫布可取得焦點,左右鍵移動光條掃過瞳孔
+    if (c.hasAttribute && !c.hasAttribute('tabindex')) c.tabIndex = 0;
+    const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    c.addEventListener('keydown', (e) => {
+      const k = KEYS[e.key];
+      if (!k) return;
+      // 依光條掃動方向投影:直的光條用左右鍵、橫的光條用上下鍵,斜的兩組都可以
+      const phi = rad(this.angle + 90);
+      const dot = k[0] * Math.cos(phi) + k[1] * -Math.sin(phi);
+      if (Math.abs(dot) < 0.3) return;
+      e.preventDefault();
+      this.restS = this.moveTo(this.restS + Math.sign(dot) * 0.12);
+    });
   }
 
   start() {
@@ -525,12 +598,19 @@ class RetinoView {
     const now = performance.now();
     if (now > this.blinkAt + 180) this.blinkAt = now + 3000 + Math.random() * 4000;
     const bp = (now - this.blinkAt) / 180;
-    this.blink = bp > 0 && bp < 1 ? 1 - Math.abs(bp * 2 - 1) : 0;
-    this.s = this.manualS !== null ? this.manualS : Math.sin(this.t * 2 * Math.PI * 0.5) * 1.05;
+    this.blink = this.blinkOn && bp > 0 && bp < 1 ? 1 - Math.abs(bp * 2 - 1) : 0;
+    if (this.manualS !== null) this.s = this.manualS;
+    else if (this.auto) { this.s = Math.sin(this.t * 2 * Math.PI * 0.5) * 1.05; this.restS = this.s; }
+    else this.s = this.restS + (this.isIdle(now) ? Math.sin(now / 320) * 0.05 : 0);
     this.info = this.computeInfo(this.eye);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.scene(this.ctx, this.eye, { overlay: true, streak: true });
     for (const cb of this.frameCbs) cb();
+  }
+
+  // 閒置:沒有自動掃、沒在拖、1.5 秒內沒有操作(只在 idleHint 開啟時)
+  isIdle(now = performance.now()) {
+    return this.idleHint && !this.auto && this.manualS === null && now - this.lastInteract > 1500;
   }
 
   // 檢影時實際要抵銷的工作距離度數:有放工作鏡片(+1/WD)時已被抵銷
@@ -650,8 +730,9 @@ class RetinoView {
     ctx.fillText(`${eye === 'OD' ? '右眼 OD' : '左眼 OS'} · ${g.wdCm} cm${g.workLens ? ' · 工作鏡片 +' + workingLensD(g.wdCm).toFixed(2) : ''}`, W - 14, 26);
     ctx.textAlign = 'left';
     // 光條離瞳孔太遠時瞳孔全黑:非自動掃描時提示把光條拉回(只講位置,不透露順/逆動)
-    if (visible === 0 && !this.auto) {
-      const msg = '把光條移回瞳孔(拖曳畫面)';
+    const idle = this.isIdle();
+    if ((visible === 0 && !this.auto) || idle) {
+      const msg = visible === 0 ? '把光條移回瞳孔(拖曳畫面)' : '← 拖曳這裡掃描 →';
       ctx.font = '700 18px sans-serif';
       const mw = ctx.measureText(msg).width + 24;
       ctx.fillStyle = 'rgba(0,0,0,.6)';
