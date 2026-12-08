@@ -7,3 +7,4 @@
 #zoom-dialog .zoom-pan{display:flex;flex-wrap:wrap;width:100%;margin-top:6px}#zoom-dialog .zoom-pan button{flex:1;min-height:44px}
 #zoom-host{margin-top:6px}#zoom-host .pface{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;padding:2px}
 #zoom-host .pfinner{width:210%}#close-zoom{min-height:44px;min-width:64px}}
+.pface [data-k] *,.pface [data-risley-knob] *,.pface [data-risley-axis],.pface [data-risley-axis] *{touch-action:none}

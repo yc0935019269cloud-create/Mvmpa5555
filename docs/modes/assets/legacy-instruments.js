@@ -217,7 +217,7 @@ function tab(k,e,x,y,w,label,title,hot){return `<g data-k="${k}" data-e="${e}" s
 function jccTabs(g,e,on,jx,jy,k){const P=g.phoro,sel=P.jcc.selectedMode||'A',ap=`${sel} / ${sel==='P'?'A':'P'}`,apTitle='點一下切換 JCC A（軸位）／P（度數）；放入或收回請拖曳手柄';
  if(!on)return tab('jcc',e,jx,jy-96,64,ap,apTitle,false);
  const tx=jx-k*112,f=g.hist?.[e]?.jccFlow;let s=tab('jcc',e,tx,jy-38,76,ap,apTitle,true);
- if(f){const lab=f.searching?f.searchAngle+'°':'隨軸';s+=tab('jccsearch',e,tx,jy+6,76,'⟳ '+lab,'點一下轉 JCC 搜尋方向：隨柱面軸 → 180° → 45° → 90° → 135°',false);}
+ if(f){const lab=g.jccSearching&&g.jccSearching(e)?f.searchAngle+'°':'隨軸';s+=tab('jccsearch',e,tx,jy+6,76,'⟳ '+lab,'點一下轉 JCC 搜尋方向：隨柱面軸 → 180° → 45° → 90° → 135°',false);}
  return s;}
 function half(g,e){const P=g.phoro,L=P[e],k=e==='OD'?-1:1,shift=k*(P.pd-63)*2;const x=v=>500+k*v;const ax=x(200),ay=330;
  let s=`<g transform="translate(${shift} 0)"><path d="M${x(270)} 217 C${x(390)} 226 ${x(452)} 333 ${x(435)} 470 C${x(426)} 572 ${x(349)} 706 ${x(221)} 725 C${x(159)} 736 ${x(153)} 682 ${x(153)} 613 L${x(96)} 446 C${x(57)} 345 ${x(95)} 251 ${x(179)} 235 Z" fill="url(#body)" stroke="#757970" stroke-width="3" filter="url(#shadow)"/>`;
@@ -428,6 +428,8 @@ class PhoropterFace {
       kn.apply(this.game, g.dataset.e, (e.deltaY < 0 ? 1 : -1) * (['cyl', 'wheel'].includes(g.dataset.k) ? -1 : 1));
     }, { passive: false });
     el.addEventListener('touchmove', (e) => { if (this.drag) e.preventDefault(); }, { passive: false });
+    // 手指一放在旋鈕/可點元件上就不讓頁面捲動(SVG 子形狀不繼承 touch-action)
+    el.addEventListener('touchstart', (e) => { if (e.target.closest?.('[data-k]')) e.preventDefault(); }, { passive: false });
   }
 }
 

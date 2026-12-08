@@ -177,6 +177,8 @@ export class PhoropterFace {
       kn.apply(this.game, g.dataset.e, (e.deltaY < 0 ? 1 : -1) * (g.dataset.k === 'cyl' ? -1 : 1));
     }, { passive: false });
     el.addEventListener('touchmove', (e) => { if (this.drag) e.preventDefault(); }, { passive: false });
+    // 手指一放在旋鈕/可點元件上就不讓頁面捲動(SVG 子形狀不繼承 touch-action)
+    el.addEventListener('touchstart', (e) => { if (e.target.closest?.('[data-k]')) e.preventDefault(); }, { passive: false });
   }
 }
 
