@@ -48,7 +48,33 @@ const LINK_VERSION=1,LINK_KEYS=new Set([...CHARTS.map(c=>'chart:'+c.id),'open','
 function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='power')return typeof m.resetHeld==='boolean';return ['begin-programming','hello','bye'].includes(m.type);}
 function stateMessage(model,ack=null){return {v:LINK_VERSION,type:'state',ack,state:{chart:model.chart,name:get(model.chart).name,mask:model.mask,row:model.row,col:model.col,rg:model.rg,power:model.power,lamp:model.lamp,program:model.program,step:model.step,steps:model.programs[model.program].length,editing:model.editing,armed:model.armed,message:model.message}};}
 function broadcastTransport(code){if(typeof BroadcastChannel!=='function')return null;const ch=new BroadcastChannel('clinic.acp8.remote.v1.'+code),t={kind:'BroadcastChannel',onmessage:null,send(m){try{ch.postMessage(m);}catch{}},close(){ch.close();}};ch.onmessage=e=>t.onmessage?.(e.data);return t;}
-globalThis.ACP8Link={version:LINK_VERSION,keys:LINK_KEYS,validCommand,stateMessage,transports:{broadcast:broadcastTransport}};
+// Stage 1: PeerJS public broker (0.peerjs.com; no account or key). Screen peer id = PEER_PREFIX+code. Data then flows device-to-device.
+// A connection is trusted only if its metadata carries the screen's long random token (from the QR) or the screen user pressed 允許.
+const PEER_PREFIX='mvmpa-acp8-v1-';
+function peerHost(code,token,h){const P=globalThis.Peer;if(typeof P!=='function'){h.status('unsupported');return null;}
+ let peer=null,opened=false,stopped=false,timer=0;const conns=new Set();
+ const heal=ms=>{clearTimeout(timer);timer=setTimeout(()=>{timer=0;if(stopped)return;if(!peer||peer.destroyed)start();else if(peer.disconnected){try{peer.reconnect();}catch{start();}}},ms);};
+ function start(){try{peer?.destroy();}catch{}peer=new P(PEER_PREFIX+code,{debug:0});
+  peer.on('open',()=>{opened=true;h.status('ready');});
+  peer.on('connection',conn=>{const c={id:conn.peer,ok:conn.metadata?.k===token,open:false,from:null,send(m){if(c.open)try{conn.send(m);}catch{}},close(){try{conn.close();}catch{}}};
+   const gone=()=>{if(!conns.delete(c))return;c.open=false;h.gone(c);};conn.on('open',()=>{c.open=true;conns.add(c);});conn.on('data',d=>{if(c.open)h.message(d,c);});conn.on('close',gone);conn.on('error',gone);});
+  peer.on('disconnected',()=>{if(stopped)return;h.status(opened?'reconnecting':'service');heal(opened?2000:5000);});
+  peer.on('error',e=>{if(stopped)return;if(e.type==='unavailable-id'&&!opened)return h.status('taken');if(['peer-unavailable','negotiation-failed'].includes(e.type))return;h.status(e.type==='browser-incompatible'?'unsupported':e.type==='unavailable-id'?'reconnecting':'service');heal(5000);});}
+ start();setInterval(()=>{if(!stopped&&!timer&&peer&&(peer.destroyed||peer.disconnected))heal(0);},10000);
+ return {kind:'PeerJS',get clients(){return [...conns];},broadcast(m){conns.forEach(c=>c.ok&&c.send(m));},close(){stopped=true;clearTimeout(timer);try{peer?.destroy();}catch{}}};}
+function peerClient(code,token,h){const P=globalThis.Peer;if(typeof P!=='function'){h.status('unsupported');return null;}
+ let peer=null,conn=null,stopped=false,timer=0,dial=0;
+ const heal=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(stopped)return;if(!peer||peer.destroyed)start();else if(peer.disconnected){try{peer.reconnect();}catch{start();}}else if(!conn?.open)connect();},ms);};
+ function start(){try{peer?.destroy();}catch{}conn=null;peer=new P({debug:0});peer.on('open',connect);peer.on('disconnected',()=>{if(stopped)return;if(!conn?.open)h.status('service');heal(conn?.open?2000:5000);});
+  peer.on('error',e=>{if(stopped)return;if(e.type==='peer-unavailable'){conn=null;h.status('no-screen');heal(4000);}else if(e.type!=='negotiation-failed'){h.status(e.type==='browser-incompatible'?'unsupported':'service');heal(5000);}});}
+ function connect(){if(stopped||!peer||peer.disconnected||peer.destroyed||conn?.open)return;try{conn?.close();}catch{}
+  const c=conn=peer.connect(PEER_PREFIX+code,{reliable:true,serialization:'json',metadata:{k:token()}});h.status('dialing');clearTimeout(dial);
+  dial=setTimeout(()=>{if(conn===c&&!c.open){conn=null;try{c.close();}catch{}h.status('direct-failed');heal(3000);}},12000);
+  c.on('open',()=>{if(conn!==c)return;clearTimeout(dial);h.status('open');h.open?.();});c.on('data',d=>{if(conn===c)h.message(d);});
+  const gone=()=>{if(conn!==c)return;conn=null;clearTimeout(dial);h.status('closed');heal(1500);};c.on('close',gone);c.on('error',gone);}
+ start();
+ return {kind:'PeerJS',get open(){return !!conn?.open;},send(m){if(conn?.open)try{conn.send(m);}catch{}},kick(){if(!conn?.open)heal(0);},close(){stopped=true;clearTimeout(timer);clearTimeout(dial);try{peer?.destroy();}catch{}}};}
+globalThis.ACP8Link={version:LINK_VERSION,keys:LINK_KEYS,validCommand,stateMessage,peerPrefix:PEER_PREFIX,transports:{broadcast:broadcastTransport,peerHost,peerClient}};
 if(typeof document==='undefined')return;
 const $=id=>document.getElementById(id);let stored;try{stored=JSON.parse(localStorage.getItem('clinic.acp8.programs.v1'));}catch{}const model=new ACP8(stored);globalThis.remoteModel=model;
 const chartKeys=[1,2,3,5,6,7,4,8,27,28,29,30,23,24,25,26,19,20,21,22,9,14,11,10,12,13,15,16,'program-prev','program-next',17,18,'open','reset','up','light','horizontal','left',null,'right','single','rg','down','program'];
@@ -81,36 +107,78 @@ $('import-program').onchange=async e=>{try{const data=JSON.parse(await e.target.
 let full=false;function fullscreen(){full=!full;$('projection').classList.toggle('projection-full',full);$('exit-full').hidden=!full;} $('projection-enlarge').onclick=fullscreen;$('exit-full').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&full)fullscreen();});
 $('chart-list').innerHTML=CHARTS.map(c=>`<button data-chart="${c.id}">${c.id}. ${c.name}</button>`).join('');$('chart-list').onclick=e=>{const b=e.target.closest('[data-chart]');if(b)press('chart:'+b.dataset.chart);};
 if(role!=='solo'){
- const PEER_TIMEOUT=5000,validCode=c=>/^\d{6}$/.test(c||''),lamp=(on,text)=>{$('link-lamp').classList.toggle('on',on);$('link-text').textContent=text;};
+ // Both roles listen on BroadcastChannel (same browser, trusted, offline) and PeerJS (cross-device). Duplicate deliveries are dropped by seq.
+ const PEER_TIMEOUT=5000,TOKEN=/^[0-9a-f]{32}$/,validCode=c=>/^\d{6}$/.test(c||''),lamp=(on,text,bad=false)=>{$('link-lamp').classList.toggle('on',on);$('link-text').textContent=text;$('link-panel').classList.toggle('link-error',bad);};
+ const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('');};
+ const store=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v);}catch{}return null;};
+ const loadLib=src=>new Promise(r=>{const s=document.createElement('script');s.src=src;s.onload=()=>r(true);s.onerror=()=>r(false);document.head.append(s);});
+ const libs=Promise.all([loadLib('vendor/peerjs-1.5.5.min.js'),role==='screen'?loadLib('vendor/qrcode-generator-2.0.4.js'):true]);
  document.body.classList.add('role-'+role);$('link-panel').hidden=false;
- const title=role==='screen'?'ACP-8 · 投影幕（雙視窗連動）':'ACP-8 · 遙控器（雙視窗連動）';document.querySelector('header strong').textContent=title;document.title=title;
+ const title=role==='screen'?'ACP-8 · 投影幕（連動）':'ACP-8 · 遙控器（連動）';document.querySelector('header strong').textContent=title;document.title=title;
  let code=params.get('code');
  if(role==='screen'){
-  if(!validCode(code))code=String(Math.floor(Math.random()*1e6)).padStart(6,'0');
+  if(!validCode(code)){code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1e6).padStart(6,'0');history.replaceState(null,'','?role=screen&code='+code);}
+  let token=store('clinic.acp8.link.'+code);if(!TOKEN.test(token||'')){token=rand(16);store('clinic.acp8.link.'+code,token);}
   $('link-code').textContent='配對碼 '+code;$('open-remote').hidden=false;
   $('open-remote').onclick=()=>window.open('remote.html?role=remote&code='+code,'acp8-remote-'+code,'width=420,height=900');
-  link=ACP8Link.transports.broadcast(code);let peerSeen=0;
-  const status=()=>{const on=!!peer&&Date.now()-peerSeen<PEER_TIMEOUT;lamp(on,!link?'此瀏覽器不支援雙視窗連動，請用單機模式':on?'遙控器已連線':'等待遙控器連線');};
-  if(link)link.onmessage=m=>{if(!validCommand(m))return;const now=Date.now();
-   if(peer&&peer!==m.from&&now-peerSeen<PEER_TIMEOUT){if(m.type!=='bye')link.send({v:LINK_VERSION,type:'busy',to:m.from});return;}
+  const joinURL=new URL('remote.html?role=remote&code='+code+'&k='+token,location.href).href,manualURL=new URL('remote.html?role=remote',location.href).href;
+  const local=!/^https?:$/.test(location.protocol)||/^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname);
+  $('link-hint').hidden=false;$('link-hint').textContent='手機掃 QR 直接連線；或手機開 '+manualURL+' 輸入配對碼。'+(local?'（目前是本機網址，手機開不了，請改用發布後的網址。）':'');
+  const bc=ACP8Link.transports.broadcast(code);let net=null,netState='loading',pending=null,peerSeen=0;const seen=new Map();
+  link={kind:'BroadcastChannel+PeerJS',send(m){bc?.send(m);net?.broadcast(m);}};
+  const texts={loading:'正在連線到配對服務…',ready:'等待手機掃描 QR 或輸入配對碼',reconnecting:'與配對服務的連線中斷，正在重新連線…（已連上的手機不受影響）',service:'連線服務暫時無法使用（網路或 PeerJS 公用伺服器問題），會自動重試；現在可改用單機模式。',unsupported:'此瀏覽器不支援跨裝置連動；可改用單機模式，或用下方按鈕在同一台電腦開遙控器視窗。',failed:'連線元件載入失敗；可改用單機模式，或在同一台電腦開遙控器視窗。',taken:'配對碼被占用，正在換一個…'};
+  const status=()=>{const on=!!peer&&Date.now()-peerSeen<PEER_TIMEOUT,asking=!!pending?.open;$('link-request').hidden=!asking||on;
+   lamp(on,on?'遙控器已連線':asking?'有手機以配對碼要求連線，請按「允許」':texts[netState],!on&&['service','unsupported','failed'].includes(netState));};
+  const reply=(src,m)=>src?src.send(m):bc?.send(m);
+  function handle(m,src){if(!validCommand(m))return;const now=Date.now();
+   if(peer&&peer!==m.from&&now-peerSeen<PEER_TIMEOUT){if(m.type!=='bye')reply(src,{v:LINK_VERSION,type:'busy',to:m.from});return;}
+   if(src&&!src.ok){if(m.type==='bye'){if(pending===src)pending=null;return status();}if(!pending?.open)pending=src;
+    if(pending===src){src.from=m.from;src.send({v:LINK_VERSION,type:'pending',to:m.from});}else src.send({v:LINK_VERSION,type:'busy',to:m.from});return status();}
+   if(Number.isInteger(m.seq)){const last=seen.get(m.from);if(last!==undefined&&m.seq<=last)return;seen.set(m.from,m.seq);}
    if(m.type==='bye'){peer=null;status();return;}
    peer=m.from;peerSeen=now;ack=Number.isInteger(m.seq)?m.seq:null;
    if(m.type==='press')press(m.key);else if(m.type==='power'){model.mainPower(m.resetHeld);render();}else if(m.type==='begin-programming'){model.beginProgramming();render();}else link.send({...stateMessage(model,ack),peer});
-   ack=null;status();};
-  addEventListener('pagehide',()=>link?.send({v:LINK_VERSION,type:'closed'}));setInterval(status,1000);status();
-  globalThis.remoteLink={role,code,get peer(){return peer;},transport:link?.kind||null};
+   ack=null;status();}
+  if(bc)bc.onmessage=m=>handle(m,null);
+  $('link-allow').onclick=()=>{const c=pending;pending=null;if(c?.open){c.ok=true;c.send({v:LINK_VERSION,type:'token',to:c.from,k:token});c.send({...stateMessage(model),peer});}status();};
+  $('link-deny').onclick=()=>{const c=pending;pending=null;if(c?.open){c.send({v:LINK_VERSION,type:'denied',to:c.from});setTimeout(()=>c.close(),300);}status();};
+  libs.then(([peerOk,qrOk])=>{
+   if(qrOk&&typeof globalThis.qrcode==='function'){try{const q=qrcode(0,'M');q.addData(joinURL);q.make();$('link-qr').innerHTML=q.createSvgTag({cellSize:4,margin:3,scalable:true,alt:'遙控器連線 QR 碼'});$('link-qr').hidden=false;}catch{}}
+   if(!peerOk){netState='failed';return status();}
+   net=ACP8Link.transports.peerHost(code,token,{status(s){if(s==='taken'){netState=s;status();net?.close();return setTimeout(()=>location.replace('remote.html?role=screen'),800);}netState=s;status();},message:handle,gone(c){if(pending===c)pending=null;status();}});
+   status();});
+  addEventListener('pagehide',()=>{link.send({v:LINK_VERSION,type:'closed'});net?.close();});setInterval(status,1000);status();
+  globalThis.remoteLink={role,code,token,joinURL,get peer(){return peer;},transport:link.kind,get netState(){return netState;},get clients(){return net?net.clients.map(c=>({id:c.id,ok:c.ok})):[];}};
  }else{
   $('chart-name').textContent='尚未連上投影幕';$('remote-message').textContent='';$('remote-state').textContent='';
   if(!validCode(code)){$('link-join').hidden=false;lamp(false,'請輸入投影幕上的 6 位數配對碼');$('link-join').onsubmit=e=>{e.preventDefault();const v=$('link-code-input').value.trim();if(validCode(v))location.search='?role=remote&code='+v;else lamp(false,'配對碼是 6 位數字');};}
   else{
-   $('link-code').textContent='配對碼 '+code;link=ACP8Link.transports.broadcast(code);
-   const me=Math.random().toString(36).slice(2,12)||'remote';let seq=0,lastState=0,lastSent=0,lastAck=0,busy=false,state=null;
-   const status=()=>{const on=!busy&&Date.now()-lastState<PEER_TIMEOUT;lamp(on,!link?'此瀏覽器不支援雙視窗連動，請用單機模式':busy?'投影幕已被另一個遙控器使用':on?(lastSent>lastAck?'已送出，等待投影幕回應…':'已連線投影幕'):'未連線：請確認投影幕視窗已開啟、配對碼相同');};
-   sendCommand=c=>{if(!link)return status();link.send({v:LINK_VERSION,from:me,seq:++seq,...c});if(c.type!=='hello'){lastSent=seq;status();}};
-   if(link)link.onmessage=m=>{if(!m||m.v!==LINK_VERSION)return;if(m.type==='busy'&&m.to===me)busy=true;else if(m.type==='closed'){lastState=0;}else if(m.type==='state'&&m.state&&typeof m.state==='object'){if(m.peer&&m.peer!==me){busy=true;return status();}busy=false;lastState=Date.now();if(Number.isInteger(m.ack))lastAck=Math.max(lastAck,m.ack);state=m.state;display(state);}status();};
-   addEventListener('pagehide',()=>link?.send({v:LINK_VERSION,from:me,type:'bye'}));
-   setInterval(()=>{sendCommand({type:'hello'});status();},2000);sendCommand({type:'hello'});status();
-   globalThis.remoteLink={role,code,id:me,transport:link?.kind||null,get state(){return state;},get connected(){return !busy&&Date.now()-lastState<PEER_TIMEOUT;}};
+   $('link-code').textContent='配對碼 '+code;
+   let token=params.get('k');if(TOKEN.test(token||''))store('clinic.acp8.link.'+code,token);else token=store('clinic.acp8.link.'+code);if(!TOKEN.test(token||''))token='';
+   const bc=ACP8Link.transports.broadcast(code);let net=null,netState='loading',pending=false,denied=false,lastRtt=null;const sentAt=new Map();
+   const me=rand(5);let seq=0,lastState=0,lastSent=0,lastAck=0,busy=false,state=null,started=Date.now();
+   const texts={loading:'正在連線到配對服務…',dialing:'正在連線投影幕…',open:'已連上，等待投影幕回應…',closed:'連線中斷，正在自動重新連線…','no-screen':'找不到配對碼 '+code+' 的投影幕：請確認電腦上的投影幕頁面還開著、配對碼正確。會自動重試。','direct-failed':'無法直接連到電腦：請讓手機和電腦連同一個 Wi-Fi（或用手機熱點），正在重試…',service:'連線服務暫時無法使用（網路或 PeerJS 公用伺服器問題），正在重試；可改用單機模式。',unsupported:'此瀏覽器不支援跨裝置連動，請改用單機模式。',failed:'連線元件載入失敗，請檢查網路或改用單機模式。'};
+   const status=()=>{const on=!busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;let text=denied?'投影幕拒絕了這次連線，請在電腦上確認後重新輸入配對碼。':busy?'投影幕已被另一個遙控器使用':on?(lastSent>lastAck?'已送出，等待投影幕回應…':'已連線投影幕'):pending?'已找到投影幕，請在電腦上按「允許」':texts[netState];
+    if(!on&&!busy&&!denied&&!pending&&Date.now()-started>10000&&['dialing','open','closed','loading'].includes(netState))text+=' 若一直連不上：請讓手機和電腦連同一個 Wi-Fi，或改用單機模式。';
+    lamp(on,text,!on&&(denied||['service','unsupported','failed','no-screen','direct-failed'].includes(netState)));};
+   sendCommand=c=>{const msg={v:LINK_VERSION,from:me,seq:++seq,...c};bc?.send(msg);net?.send(msg);if(!bc&&!net)return status();if(c.type!=='hello'){lastSent=seq;sentAt.set(seq,performance.now());status();}};
+   const onMessage=m=>{if(!m||typeof m!=='object'||m.v!==LINK_VERSION)return;
+    if(m.type==='busy'&&m.to===me)busy=true;
+    else if(m.type==='pending'&&m.to===me)pending=true;
+    else if(m.type==='denied'&&m.to===me){denied=true;net?.close();net=null;}
+    else if(m.type==='token'&&m.to===me&&TOKEN.test(m.k||'')){token=m.k;pending=false;store('clinic.acp8.link.'+code,token);history.replaceState(null,'','?role=remote&code='+code+'&k='+token);}
+    else if(m.type==='closed')lastState=0;
+    else if(m.type==='state'&&m.state&&typeof m.state==='object'){if(m.peer&&m.peer!==me){busy=true;return status();}busy=false;pending=false;lastState=Date.now();
+     if(Number.isInteger(m.ack)){lastAck=Math.max(lastAck,m.ack);if(sentAt.has(m.ack)){lastRtt=Math.round(performance.now()-sentAt.get(m.ack));sentAt.delete(m.ack);}}state=m.state;display(state);}
+    status();};
+   if(bc)bc.onmessage=onMessage;
+   libs.then(([peerOk])=>{if(denied)return;if(!peerOk){netState='failed';return status();}net=ACP8Link.transports.peerClient(code,()=>token,{status(s){netState=s;status();},message:onMessage,open(){sendCommand({type:'hello'});}});status();});
+   // Keep the phone awake while paired; on return from lock screen, reconnect at once and ask the screen for current state.
+   let wake=null;const wakeUp=async()=>{if(wake||document.visibilityState!=='visible'||!navigator.wakeLock)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});}catch{}};
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){net?.kick();sendCommand({type:'hello'});wakeUp();}});addEventListener('pointerdown',wakeUp,{once:true});wakeUp();
+   addEventListener('pagehide',()=>{sendCommand({type:'bye'});net?.close();});
+   setInterval(()=>{if(!denied)sendCommand({type:'hello'});status();},2000);sendCommand({type:'hello'});status();
+   globalThis.remoteLink={role,code,id:me,transport:'BroadcastChannel+PeerJS',get state(){return state;},get connected(){return !busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;},get netState(){return netState;},get peerOpen(){return !!net?.open;},get lastRtt(){return lastRtt;},get pending(){return pending;},get hasToken(){return !!token;},get wakeLock(){return !!wake;}};
   }
  }
 }
