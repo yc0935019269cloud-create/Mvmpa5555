@@ -1,9 +1,22 @@
 (()=>{'use strict';const {Practice,stages,randomCase}=RefractionPractice,O=ClinicLegacy,$=id=>document.getElementById(id),eyes=['OD','OS'];
 const storageKey='clinic.2d-refraction.v1';let game,face,ret,zoomFace,unsubscribe,lastStage=-1,chart='E',scanTimer,saveTimer,jccBusy=false;
-const instrumentTranscript=$('jcc-sequence');
+// 2026-12-08 問答字幕：受測者回答統一顯示在儀器圖上方（沿用 #jcc-sequence，舊的 JCC 字幕框併入這裡），並可用瀏覽器內建語音（zh-TW 優先）唸出回答。
+const instrumentTranscript=$('jcc-sequence');instrumentTranscript.classList.add('ask-subtitle');
+const caption=document.createElement('div');caption.id='ask-caption';caption.className='ask-caption';
+const voiceBtn=document.createElement('button');voiceBtn.type='button';voiceBtn.id='ask-voice';caption.append(instrumentTranscript,voiceBtn);
+const askBar=document.createElement('div');askBar.id='ask-bar';askBar.className='ask-bar';askBar.setAttribute('role','toolbar');askBar.setAttribute('aria-label','問受測者與本步操作');
+const VOICE_KEY='clinic.2d.ask-voice.v1',canSpeak=typeof window.speechSynthesis==='object'&&typeof window.SpeechSynthesisUtterance==='function';
+let voiceOn=true;try{voiceOn=localStorage.getItem(VOICE_KEY)!=='0';}catch{}
+let lastSpoken='',pendingQ='',lastEvent=null;
+function syncVoice(){voiceBtn.hidden=!canSpeak;voiceBtn.setAttribute('aria-pressed',String(voiceOn));voiceBtn.textContent=voiceOn?'🔊 語音':'🔇 靜音';voiceBtn.title=voiceOn?'受測者回答會用語音唸出；點一下關閉':'語音已關閉；點一下開啟';}
+voiceBtn.onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem(VOICE_KEY,voiceOn?'1':'0');}catch{}if(!voiceOn&&canSpeak)try{speechSynthesis.cancel();}catch{}syncVoice();};syncVoice();
+// 只唸受測者說的話：「病患：「…」」中的引號內容；沒有引號時取「病患：」之後的文字。
+function patientWords(t){t=String(t||'');const q=[...t.matchAll(/病患[^：「」\n]{0,6}：「([^」]*)」/g)].map(m=>m[1].trim()).filter(Boolean);if(q.length)return q.join(' ');const m=t.match(/病患[^：\n]{0,6}：([^\n]+)/);return m?m[1].replace(/[「」]/g,'').trim():'';}
+function pickVoice(){try{const vs=speechSynthesis.getVoices();return vs.find(v=>/^zh[-_]TW/i.test(v.lang))||vs.find(v=>/^zh[-_](HK|Hant)/i.test(v.lang))||vs.find(v=>/^(zh|cmn)/i.test(v.lang))||null;}catch{return null;}}
+function speak(t){const w=patientWords(t);if(!w)return;lastSpoken=w;if(!voiceOn||!canSpeak)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='zh-TW';const v=pickVoice();if(v)u.voice=v;speechSynthesis.speak(u);}catch{}}
 let transcriptTimer;
 function clearTranscript(){clearTimeout(transcriptTimer);instrumentTranscript.textContent='';}
-function showTranscript(text,expire=false){clearTimeout(transcriptTimer);instrumentTranscript.textContent=text;if(expire)transcriptTimer=setTimeout(()=>{instrumentTranscript.textContent='';},5000);}
+function showTranscript(text,expire=false){clearTimeout(transcriptTimer);instrumentTranscript.textContent=text;if(expire)transcriptTimer=setTimeout(()=>{instrumentTranscript.textContent='';},12000);}
 function resumeAvailable(){try{return !!localStorage.getItem(storageKey);}catch{return false;}}
 $('resume').hidden=!resumeAvailable();
 function store(){if(!game)return;try{localStorage.setItem(storageKey,JSON.stringify(game.serialize()));}catch{}}
@@ -14,7 +27,7 @@ $('case-form').onsubmit=e=>{e.preventDefault();try{mount(new Practice(readCase()
 $('resume').onclick=()=>{try{mount(Practice.restore(JSON.parse(localStorage.getItem(storageKey))));}catch(err){$('setup-error').textContent='無法恢復：'+err.message;}};
 $('new-case').onclick=()=>{clearTranscript();store();unsubscribe?.();ret?.stop();face?.destroy();$('practice').hidden=true;$('setup').hidden=false;$('new-case').hidden=true;$('resume').hidden=!resumeAvailable();};
 function mount(g){unsubscribe?.();face?.destroy();ret?.stop();game=g;if(g.def.phase==='jcc')g.initJccFlow();window.refractionGame=g;lastStage=-1;$('setup').hidden=true;$('practice').hidden=false;$('new-case').hidden=false;
- face=new O.PhoropterFace(g);attachJccDrag(face);clearTranscript();$('instrument-host').replaceChildren(face.el,instrumentTranscript);ret=new O.RetinoView($('retino-canvas'),g);ret.auto=false;ret.hintOn=false;ret.idleHint=true;ret.blinkOn=$('blink-toggle').checked;ret.onAngle=setAngle;ret.onSweep=a=>{if(game?.def.phase==='ret'&&!game.retinoLowered)game.registerSweep(a);};ret.eye=g.activeEye;ret.angle=+$('streak-angle').value;face.attachRetino(ret);ret.start();$('streak-angle').dispatchEvent(new Event('input'));retinoBind();unsubscribe=g.on(update);renderHardware();renderLensControls();update();window.dispatchEvent(new CustomEvent('clinic2d:mount'));}
+ face=new O.PhoropterFace(g);attachJccDrag(face);clearTranscript();lastEvent=g.events[g.events.length-1]||null;pendingQ='';$('instrument-host').replaceChildren(caption,face.el,askBar);ret=new O.RetinoView($('retino-canvas'),g);ret.auto=false;ret.hintOn=false;ret.idleHint=true;ret.blinkOn=$('blink-toggle').checked;ret.onAngle=setAngle;ret.onSweep=a=>{if(game?.def.phase==='ret'&&!game.retinoLowered)game.registerSweep(a);};ret.eye=g.activeEye;ret.angle=+$('streak-angle').value;face.attachRetino(ret);ret.start();$('streak-angle').dispatchEvent(new Event('input'));retinoBind();unsubscribe=g.on(update);renderHardware();renderLensControls();update();window.dispatchEvent(new CustomEvent('clinic2d:mount'));}
 const guide={ret:'旋轉光條找主子午線，來回掃描；調球面、柱面與軸，記錄兩眼 Gross 檢影。先不扣工作距離。',wd:'核對本輪工作距離，只從兩眼球面扣除工作距離度數；保留柱面與軸。',va:'這一頁直接提供雙眼淨檢影 VA。低於 0.8 時亦列出預測針孔 VA。',mp1:'加 +0.75D 霧視，再以 0.25D 逐格減正，每次核對 VA，找出維持最佳視力的最大正度數。',duo:'紅清加負、綠清加正，以 0.25D 微調；連續兩次加負都回綠時，自行退回一格負鏡後記錄。',jcc:'依患者對兩片的文字回答調整軸與柱面。A 比較軸；P 比較度數；選定後複核並收回 JCC，再記錄。',mp2:'JCC 後先加 +0.50D 再霧視，逐格減正並核對直接給出的 VA，記錄最終最大正度數。',done:'比較雙眼最後結果與設定終點，回看淨檢影、第一次 MPMVA、紅綠與 JCC 的調整。'};
 function renderPhase(){const d=game.def,p=d.phase;chart=p==='duo'?'duo':p==='jcc'?'dots':'E';$('phase-tools').innerHTML='';$('guidance').textContent=guide[p];let html='';
  // 2026-12-08：#phase-tools 只放操作鈕（扣工作距離、霧視、核對 VA、比較鏡片、問紅綠）；教學提示文字照 10-27 規定不放。
@@ -33,6 +46,8 @@ function update(){if(!game)return;const d=game.def,p=d.phase;if(lastStage!==game
  $('wd-label').textContent=`${game.wdCm} cm · ${game.wdD.toFixed(2)}D`;syncWD();
  if($('wd-values'))$('wd-values').textContent=eyes.map(e=>`${e} Gross：${O.fmtRx(game.records[e].ret.rx)}`).join('；');
  if($('net-va'))$('net-va').textContent=eyes.map(e=>{const l=game.records[e].net.rx,v=game.acuity(e,l);return `${e} ${O.fmtRx(l)} · VA ${v.toFixed(1)}${v<.8?' · PH '+game.acuity(e,l,true).toFixed(1):''}`;}).join('\n');
+ const ev=game.events[game.events.length-1]||null;if(ev!==lastEvent){lastEvent=ev;if(!jccBusy&&ev&&ev.text===game.message&&/病患/.test(game.message)){showTranscript((pendingQ&&!/驗光師/.test(game.message)?'驗光師：'+pendingQ+'\n':'')+game.message,true);speak(game.message);}pendingQ='';}
+ $('zoom-response').hidden=!!instrumentTranscript.textContent&&instrumentTranscript.textContent.includes(game.message);
  renderPatient();syncHardware();syncLens();renderRecords();retinoEmit();$('event-log').replaceChildren(...game.events.slice(-35).reverse().map(v=>{const t=document.createElement('div');t.textContent=v.stage+' · '+v.text;return t;}));queueStore();
 }
 function renderPatient(){if(window.RemotePractice?.renderChart(game))return;if(window.PrismBalanceUI?.renderChart(game,chart))return;const e=game.activeEye,l=game.phoro[e],blocked=game.phoro.occ[e]||!game.phoro.aperture||l.aux==='OC';const va=game.acuity(e);$('current-va').textContent=`${e} 目前直接給定 VA：${blocked?'遮蓋中':game.vaDetail(e).text}${game.phoro.jcc.mode!=='off'?' · JCC '+game.phoro.jcc.mode+'，鏡片 '+game.phoro.jcc.pos:''}`;
@@ -89,18 +104,18 @@ function attachJccDrag(f){let drag;const el=f.el;function position(e){const svg=
  if(e.type==='pointercancel'){f.update();return;}if(Math.hypot(jx-ax,jy-330)<105){game.setJccInserted(true,eye);}else if(game.activeEye===eye){game.setJccInserted(false);game.say(eye+' JCC 已拉開收回。');}else f.update();}
  el.addEventListener('pointerup',drop,true);el.addEventListener('pointercancel',drop,true);
  el.addEventListener('wheel',e=>{const t=e.target.closest('[data-k="jccflip"]');if(!t)return;e.preventDefault();e.stopImmediatePropagation();if(t.dataset.e===game.activeEye)game.flipJcc();},{capture:true,passive:false});}
-$('face-zoom').onclick=()=>{zoomFace?.destroy();zoomFace=new O.PhoropterFace(game,{zoom:true});attachJccDrag(zoomFace);$('zoom-host').replaceChildren(zoomFace.el);if(game.def.phase==='ret'&&!game.retinoLowered)zoomFace.attachRetino(ret);$('zoom-dialog').showModal();panZoom(game.activeEye==='OS'?1:0);};
+$('face-zoom').onclick=()=>{zoomFace?.destroy();zoomFace=new O.PhoropterFace(game,{zoom:true});attachJccDrag(zoomFace);$('zoom-host').replaceChildren(zoomFace.el);$('zoom-host').before(caption);$('zoom-host').after(askBar);if(game.def.phase==='ret'&&!game.retinoLowered)zoomFace.attachRetino(ret);$('zoom-dialog').showModal();panZoom(game.activeEye==='OS'?1:0);};
 // Phones: the zoomed face is wider than the screen; pan to the OD side / centre / OS side (OD is on the left).
 function panZoom(f){const sc=$('zoom-host').querySelector('.pface');if(sc)requestAnimationFrame(()=>{sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)*f;});}
-document.querySelectorAll('[data-zoom-pan]').forEach(b=>b.onclick=()=>panZoom(+b.dataset.zoomPan));$('close-zoom').onclick=()=>$('zoom-dialog').close();$('zoom-dialog').onclose=()=>{zoomFace?.destroy();zoomFace=null;};
+document.querySelectorAll('[data-zoom-pan]').forEach(b=>b.onclick=()=>panZoom(+b.dataset.zoomPan));$('close-zoom').onclick=()=>$('zoom-dialog').close();$('zoom-dialog').onclose=()=>{zoomFace?.destroy();zoomFace=null;const host=$('instrument-host');host.prepend(caption);host.append(askBar);};
 async function askAnimatedJCC(){if(!game||jccBusy)return;const target=game;target.assisted=true;const blocked=target.block('jcc');if(blocked){target.say(blocked);return;}if(target.phoro.jcc.mode==='off'){target.say('請先把 JCC 放到窺孔前；A/P 按鍵只負責模式切換。');return;}const signature=JSON.stringify([target.activeEye,target.lens(),target.phoro.jcc.mode]);const wait=ms=>new Promise(r=>setTimeout(r,ms)),transcript=[];
- clearTranscript();const line=t=>{transcript.push(t);showTranscript(transcript.join('\n'));target.say(t);};
+ clearTranscript();pendingQ='';const line=t=>{transcript.push(t);const doc=transcript.filter(x=>x.startsWith('驗光師')),rest=transcript.filter(x=>!x.startsWith('驗光師'));showTranscript([doc.join('　'),...rest].filter(Boolean).join('\n'));target.say(t);if(t.startsWith('病患'))speak(t);};
  jccBusy=true;document.body.classList.add('jcc-busy');const controls=Array.from(document.querySelectorAll('#practice button,#practice input,#practice select,#new-case'));controls.forEach(e=>e.disabled=true);
  try{target.phoro.jcc.pos=1;target.emit();line('驗光師：這是 1。');await wait(650);const node=$('instrument-host').querySelector('[data-k="jccflip"][data-e="'+target.activeEye+'"]');if(node)await node.animate([{transform:'scaleY(1)'},{transform:'scaleY(.04)'}],{duration:170,fill:'forwards'}).finished;
  if(game!==target)return;target.phoro.jcc.pos=2;target.emit();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const next=$('instrument-host').querySelector('[data-k="jccflip"][data-e="'+target.activeEye+'"]');if(next)await next.animate([{transform:'scaleY(.04)'},{transform:'scaleY(1)'}],{duration:170}).finished;line('驗光師：這是 2。');await wait(650);line('驗光師：哪一個比較清楚？');await wait(350);
  if(game!==target||signature!==JSON.stringify([target.activeEye,target.lens(),target.phoro.jcc.mode])){line('鏡片或模式已改動，請重新比較。');return;}const answer=target.askJCC(),match=answer.match(/病患：「([^」]+)」/);line('病患：'+(match?match[1]:answer));
  }finally{showTranscript(instrumentTranscript.textContent,true);jccBusy=false;document.body.classList.remove('jcc-busy');controls.forEach(e=>e.disabled=false);}}
-async function askAnimatedDuo(e){if(!game||jccBusy)return;const target=game;clearTranscript();jccBusy=true;document.body.classList.add('jcc-busy');const controls=Array.from(document.querySelectorAll('#practice button,#practice input,#practice select,#new-case'));controls.forEach(b=>b.disabled=true);try{target.beginAssistedPhase(e,'duo');chart='duo';renderPatient();const question='驗光師：'+(e==='OD'?'右眼':'左眼')+'，紅色和綠色哪個顏色比較清楚？';showTranscript(question);target.say(question);await new Promise(r=>setTimeout(r,650));if(game!==target)return;target.quickDuo(e);showTranscript(question+'\n'+target.message,true);}finally{jccBusy=false;document.body.classList.remove('jcc-busy');controls.forEach(b=>b.disabled=false);}}
+async function askAnimatedDuo(e){if(!game||jccBusy)return;const target=game;clearTranscript();jccBusy=true;document.body.classList.add('jcc-busy');const controls=Array.from(document.querySelectorAll('#practice button,#practice input,#practice select,#new-case'));controls.forEach(b=>b.disabled=true);try{target.beginAssistedPhase(e,'duo');chart='duo';renderPatient();const question='驗光師：'+(e==='OD'?'右眼':'左眼')+'，紅色和綠色哪個顏色比較清楚？';showTranscript(question);target.say(question);await new Promise(r=>setTimeout(r,650));if(game!==target)return;target.quickDuo(e);showTranscript(question+'\n'+target.message,true);speak(target.message);}finally{jccBusy=false;document.body.classList.remove('jcc-busy');controls.forEach(b=>b.disabled=false);}}
 // 檢影鏡階段四（2026-12-08）：可外部控制的入口。外面只用 set（設定）與 on（狀態變了通知我）；手機握把就是接這裡。
 // 例：RetinoControl.set({angle:45}) 把光條轉到 45°；RetinoControl.set({point:[0.5,0]}) 把光條拖到掃描區右側（與畫布拖曳同一套換算）。
 // 欄位：angle 1–180、on（拿起／收起）、eye OD／OS（只在檢影步驟切換）、auto 連續掃描、scan:true 自動掃 2 秒、sweep -1.1..1.1 或 point [x,y]、fresh／release 手勢開始／結束。
@@ -122,6 +137,8 @@ const RetinoControl={
  on(cb){if(typeof cb!=='function')return ()=>{};retinoListeners.add(cb);return ()=>retinoListeners.delete(cb);}
 };
 window.RetinoControl=RetinoControl;
-window.Practice2DUI={get game(){return game;},get busy(){return jccBusy;},get chart(){return chart;},set chart(v){chart=v;if(game)renderPatient();},askJCC:askAnimatedJCC,askDuo:askAnimatedDuo};
+window.Practice2DUI={get game(){return game;},get busy(){return jccBusy;},get chart(){return chart;},set chart(v){chart=v;if(game)renderPatient();},askJCC:askAnimatedJCC,askDuo:askAnimatedDuo,
+ // 問答列（ask-bar.js）在點按前先登記問句，字幕會把問句放在回答上方。
+ ask(q){pendingQ=String(q||'');},get spoken(){return lastSpoken;},get voice(){return {on:voiceOn,supported:canSpeak};},patientWords};
 window.addEventListener('beforeunload',store);
 })();

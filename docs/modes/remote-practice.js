@@ -1,6 +1,6 @@
 // 2D 驗光頁「遙控練習模式」（2026-12-08）：驗光頁自己當 ACP-8 投影幕主機（配對碼／QR，沿用 remote.js 的 ACP8Link 連線層與協定），
 // 手機開 remote.html?role=remote 換視標。開關關閉時不載入任何額外程式，畫面與回答完全照舊。
-(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261212-3';
+(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261213-1';
 const PREF='clinic.2d.remote-practice.on',CODE_KEY='clinic.2d.remote-practice.code',ACP_KEY='clinic.2d.remote-practice.acp',PROG_KEY='clinic.acp8.programs.v1';
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch{}return null;};
 const toggle=$('remote-practice-toggle');let active=false,model=null,host=null,detach=null,libs=null,dock=null,homes=[];
@@ -8,6 +8,8 @@ const load=src=>new Promise(r=>{const s=document.createElement('script');s.src=s
 function ensureLibs(){return libs??=(async()=>{if(!globalThis.ACP8_CHARTS)await load('assets/chart-data.js?v='+V);if(!globalThis.ACP8)await load('remote.js?v='+V);if(!globalThis.RemotePracticeModel)await load('remote-practice-model.js?v='+V);const ok=!!(globalThis.ACP8&&globalThis.ACP8Link&&globalThis.RemotePracticeModel);if(!ok)libs=null;return ok;})();}
 const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('');};
 const acpState=()=>({...model.snapshot(),power:model.power,lamp:model.lamp});
+// 2026-12-08：練習時起始圖卡改 E 字卡（27：E 字 0.1／0.2）；之後仍由學生自己用遙控器叫視標，網頁不自動換。獨立的 remote.html 投影幕維持原機起始 K。
+const START_CHART=27;function startOnE(){if(model.power&&model.chart===1&&model.mask==='open'&&!model.rg){model.select(START_CHART);model.message='投影機開啟，起始圖卡 E 字（0.1／0.2）。';}}
 // ---------- projection (patient's view of the ACP-8 plate) ----------
 // The plate references the 1.7 MB catalogue SVG, so it is painted only when the ACP-8 state or image count changes. Each image is its
 // own composited layer: lens / prism changes only update CSS blur and translate, which the compositor applies without repainting.
@@ -51,7 +53,7 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
   if(Number.isInteger(m.seq)){const last=seen.get(m.from);if(last!==undefined&&m.seq<=last)return;seen.set(m.from,m.seq);}
   if(m.type==='bye'){peer=null;return status();}
   peer=m.from;peerSeen=now;ack=Number.isInteger(m.seq)?m.seq:null;
-  if(m.type==='press')press(m.key);else if(m.type==='retino')retino(m);else if(m.type==='power'){model.mainPower(m.resetHeld);saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
+  if(m.type==='press')press(m.key);else if(m.type==='retino')retino(m);else if(m.type==='power'){model.mainPower(m.resetHeld);startOnE();saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
   ack=null;status();}
  if(bc)bc.onmessage=m=>handle(m,null);
  $('rp-allow').onclick=()=>{const c=pending;pending=null;if(c?.open){c.ok=true;c.send({v:VER,type:'token',to:c.from,k:token});c.send(state());}status();};
@@ -77,7 +79,7 @@ function removePanels(){$('rp-link')?.remove();$('rp-status')?.remove();for(cons
 function attach(game){if(!game)return;Object.defineProperty(game,'remoteAcp',{value:acpState,configurable:true,writable:true,enumerable:false});detach?.();
  const sync=()=>{document.body.dataset.rpPhase=game.def.phase;$('subjective-panel').hidden=false;};detach=game.on(sync);sync();redraw();}
 async function enable(){if(active)return;toggle.disabled=true;const ok=await ensureLibs();toggle.disabled=false;if(!ok){toggle.checked=false;alert('遙控練習模式的元件載入失敗，請檢查網路後再試。');return;}
- let stored;try{stored=JSON.parse(localStorage.getItem(PROG_KEY));}catch{}model=new ACP8(stored);try{const s=JSON.parse(ss(ACP_KEY));if(s&&ACP8_CHARTS.some(c=>c.id===s.chart))model.restore(s);}catch{}
+ let stored;try{stored=JSON.parse(localStorage.getItem(PROG_KEY));}catch{}model=new ACP8(stored);let restored=false;try{const s=JSON.parse(ss(ACP_KEY));if(s&&ACP8_CHARTS.some(c=>c.id===s.chart)){model.restore(s);restored=true;}}catch{}if(!restored)startOnE();
  active=true;ss(PREF,'1');document.body.classList.add('remote-practice');buildPanels();host=startHost();attach(api.game);}
 function disable(){if(!active)return;active=false;ss(PREF,null);host?.close();host=null;detach?.();detach=null;const g=api.game;if(g)delete g.remoteAcp;removePanels();document.body.classList.remove('remote-practice');delete document.body.dataset.rpPhase;
  if(g){$('subjective-panel').hidden=['ret','wd'].includes(g.def.phase)&&!window.PrismBalanceUI?.handles(g);g.emit();redraw();}}

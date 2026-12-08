@@ -6,7 +6,7 @@ const SPECIAL={4:['X','像時鐘的圓，線條從中間放射出去'],8:['RG','
 const MASK_DESC={open:'一整張大小不同的字',horizontal:'一行字',vertical:'一直排的字',single:'一個字'};
 // What the patient is looking at. acp = {chart,mask,row,col,rg,power,lamp} from the ACP-8 model.
 function view(acp){if(!acp)return null;const c=charts().find(x=>x.id===acp.chart);if(!acp.power||!acp.lamp||!c)return {kind:'OFF',desc:'',rows:[],rg:false};
- if(c.family){const mask=acp.mask||'open',isolated=mask==='horizontal'||mask==='single',rows=isolated?[c.rows[acp.row]]:c.rows.slice(),counts=isolated?[c.counts[acp.row]]:c.counts.slice();return {kind:'A',id:c.id,mask,rows,counts,rg:!!acp.rg,isolated,desc:(acp.rg?'左紅右綠底上的':'')+MASK_DESC[mask]};}
+ if(c.family){const mask=acp.mask||'open',isolated=mask==='horizontal'||mask==='single',rows=isolated?[c.rows[acp.row]]:c.rows.slice(),counts=isolated?[c.counts[acp.row]]:c.counts.slice();const isE=c.family==='E';return {kind:'A',id:c.id,family:c.family,mask,rows,counts,rg:!!acp.rg,isolated,desc:(acp.rg?'左紅右綠底上的':'')+(isE?MASK_DESC[mask].replace(/字$/,' E 字'):MASK_DESC[mask])};}
  const s=SPECIAL[c.id]||['S',c.name];return {kind:s[0],id:c.id,mask:'open',rows:[],rg:s[0]==='RG',isolated:false,desc:s[1]};}
 const isRG=v=>v.kind==='RG'||(v.kind==='A'&&v.rg);
 // Read only the rows on screen. c = continuous VA (decimal). Partial letters follow vaDetail (0.02 logMAR per letter).
@@ -17,6 +17,8 @@ function readRows(v,c){const rows=[...v.rows].sort((a,b)=>a-b);let last=null,nex
  else if(all)text=v.mask==='single'?`病患：「念得出來。」這個字（${fmt(last)}）對。`:rows.length===1?`病患：「這一行都念得出來。」${fmt(last)} 全對。`:`病患：「都念得出來。」畫面最小一行 ${fmt(last)} 全對。`;
  else if(last===null)text=rows.length>1?`病患：「${fmt(next)} 那行只念對 ${n} 個。」`:`病患：「這一行只念對 ${n} 個。」`;
  else text=n?`病患：「${fmt(next)} 那行只念對 ${n} 個。」最後全對一行 ${fmt(last)}。`:`病患：「${fmt(next)} 那行念不出來。」最後全對一行 ${fmt(last)}。`;
+ // E 字視標（2026-12-08）：受測者是指出開口方向，不是念字；只換措辭，判讀與計分不變。
+ if(v.family==='E')text=text.replace(/都念得出來/g,'方向都看得出來').replace(/念得出來/g,'看得出方向').replace(/念不出來/g,'看不出方向').replace(/只念對/g,'只看對').replace(/這個字/g,'這個 E').replace(/字太模糊/g,'E 太模糊');
  return {last,next,n,all,none,score,text,va:last||0};}
 // Clarity of the smallest optotype on screen (used when 0.7 is not on screen in the VPD check).
 function clarity(v,c){const r=Math.max(...v.rows);return c>=r?'很清楚':c>=r*.357?'有點模糊，但還認得出來':'太模糊了，看不出來';}
