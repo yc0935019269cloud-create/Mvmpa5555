@@ -34,7 +34,13 @@ const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=
  const charted=async c=>{const s=await g();if(s.acp.chart!==c)throw Error('page changed the chart by itself: '+s.acp.chart+' ≠ '+c);};
  const proof=[];
  // ---------- 1–2 retinoscopy (patient fixates the big K) ----------
- await show(1);
+ await charted(1);
+ await show(27);
+ // 手機版隱藏主電源按鈕，直接觸發原有處理函式以測試重開機協定。
+ const togglePower=()=>phone.locator('#main-power').evaluate(button=>button.click());
+ await togglePower();await doc.waitForFunction(()=>!RemotePractice.model.power);
+ await togglePower();await doc.waitForFunction(()=>RemotePractice.model.power);
+ await charted(1);
  for(const e of ['OD','OS']){const s=await g();await rx({...s.ret[e],s:s.ret[e].s+s.wd});await btn('#scan');await btn('#streak-turn');await btn('#scan');await btn('#record');await next();}
  log('retinoscopy both eyes recorded');
  // ---------- 3–4 ----------

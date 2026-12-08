@@ -1,6 +1,6 @@
 // 問答列＋字幕＋語音驗收（2026-12-08）：13 步＋雙眼平衡（VPD）＋雙眼 MPMVA，步驟操作與問受測者全部只按儀器圖下方的 #ask-bar；
 // 鏡片仍用儀器上的旋鈕（這裡以模型的 stepSph／stepCyl／stepAxis 代替拖曳），JCC 放入用問答列。
-// 另查：字幕在儀器上方、問答列在儀器下方且不蓋住旋鈕、語音（zh-TW）只唸病患的話、開關記住、遙控練習起始 E 字卡、390px 不跑版。
+// 另查：字幕在儀器上方、問答列在儀器下方且不蓋住旋鈕、語音（zh-TW）只唸病患的話、開關記住、遙控練習起始 K 與選 E 後的回答、390px 不跑版。
 // Usage: node ask-bar.cjs [refractionURL] [shotDir]   needs playwright-core (PW_CORE) and optionally PW_CHROME.
 const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
 const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=process.argv[3]||'./ask-shots/';fs.mkdirSync(SHOTS,{recursive:true});
@@ -60,11 +60,12 @@ const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=
  // ---------- 放大儀器：字幕與問答列跟著進對話框 ----------
  await page.locator('#face-zoom').click();const inDlg=await page.evaluate(()=>!!document.querySelector('#zoom-dialog #ask-bar')&&!!document.querySelector('#zoom-dialog #ask-caption'));await page.locator('#close-zoom').click();await page.waitForFunction(()=>!!document.querySelector('#instrument-host #ask-bar'),null,{timeout:3000}).catch(()=>{});
  const back=await page.evaluate(()=>!!document.querySelector('#instrument-host #ask-bar')&&!!document.querySelector('#instrument-host #ask-caption'));if(!inDlg||!back)throw Error('zoom move '+inDlg+' '+back);
- // ---------- 遙控練習模式：起始圖卡 E 字 ----------
+ // ---------- 遙控練習模式：起始 K，選 E 後回答方向 ----------
  await page.locator('#new-case').click();await page.getByRole('button',{name:'設定完成，開始驗光',exact:true}).click();
- await page.locator('#remote-practice-toggle').check();await page.waitForFunction(()=>window.RemotePractice?.model);const chart=await page.evaluate(()=>({id:RemotePractice.model.chart,name:ACP8_CHARTS.find(c=>c.id===RemotePractice.model.chart).name}));if(chart.id!==27)throw Error('remote practice start chart '+JSON.stringify(chart));proof.push({remoteStartChart:chart});
+ await page.locator('#remote-practice-toggle').check();await page.waitForFunction(()=>window.RemotePractice?.model);const chart=await page.evaluate(()=>({id:RemotePractice.model.chart,name:ACP8_CHARTS.find(c=>c.id===RemotePractice.model.chart).name}));if(chart.id!==1)throw Error('remote practice start chart '+JSON.stringify(chart));proof.push({remoteStartChart:chart});
+ await page.evaluate(()=>RemotePractice.model.press('chart:27'));
  await page.evaluate(()=>{const x=refractionGame;x.stage=4;x.enter();x.emit();});
- await page.evaluate(()=>{const x=refractionGame;x.setOcc(x.activeEye==='OD'?'OS':'OD',true);});await ask('read');proof.push({remoteEAnswer:await page.locator('#jcc-sequence').innerText()});
+ await page.evaluate(()=>{const x=refractionGame;x.setOcc(x.activeEye==='OD'?'OS':'OD',true);});await ask('read');const eAnswer=await page.locator('#jcc-sequence').innerText();if(!eAnswer.includes('方向'))throw Error('E answer lacks direction: '+eAnswer);proof.push({remoteEAnswer:eAnswer});
  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:SHOTS+'ask-remote-E-1366.png'});
  // ---------- 390px 手機 ----------
  await page.locator('#remote-practice-toggle').uncheck();await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200);const r390=await layout('390');
