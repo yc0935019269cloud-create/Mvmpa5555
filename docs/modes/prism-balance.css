@@ -18,3 +18,5 @@
 .pb-lens{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;margin-top:8px}
 .pb-lens span{font:12px ui-monospace,monospace;white-space:nowrap}
 @media(max-width:760px){#prism-panel{width:100%;box-sizing:border-box}}
+[data-risley-knob],[data-risley-axis]{touch-action:none;-webkit-user-select:none;user-select:none}
+[data-risley-knob]:active{cursor:grabbing}

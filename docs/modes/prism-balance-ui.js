@@ -32,8 +32,30 @@ function render(){const game=g();if(!game)return;
  // Readouts and keep the patient view visible while prisms are in.
  for(const e of eyes){const el=$('readout-'+e),p=game.prismText(e);el.textContent=el.textContent.replace(/ · 稜鏡 [^\n]*$/,'')+(p!=='無'?' · 稜鏡 '+p:'');}if(handles(game))$('subjective-panel').hidden=false;
  overlay(game);}
+// ---------- Risley rotary prisms (always visible, top corners of the face; examiner's view: OD on the left) ----------
+// Same state as the prism panel (game.prismOf / setPrism). The zero mark shows the axis like a real Risley:
+// zero at 12 o'clock → BI/BO; zero on the temporal side → BU/BD. The needle swings toward the base direction.
+const RIS={OD:{x:78,y:72},OS:{x:922,y:72}},RIS_R=60,DEG_PER_PRISM=7,risAxis={OD:'v',OS:'v'},risSeen={OD:{v:0,h:0},OS:{v:0,h:0}};
+const risCoef=(e,axis)=>axis==='h'?(e==='OD'?-1:1):(e==='OD'?1:-1),risZero=(e,axis)=>axis==='h'?0:(e==='OD'?-90:90);
+const risDir=(e,axis,val)=>axis==='v'?(val>0?'BU':val<0?'BD':'BU/BD'):(val>0?'BO':val<0?'BI':'BI/BO');
+// Follow changes made elsewhere (panel, balance preset): show the axis that changed; if both changed, the non-zero one.
+function risSync(game){for(const e of eyes){const p=game.prismOf(e),s=risSeen[e],dv=p.v!==s.v,dh=p.h!==s.h;const pick=a=>{const o=a==='v'?'h':'v';risAxis[e]=!p[a]&&p[o]?o:a;};if(dv&&!dh)pick('v');else if(dh&&!dv)pick('h');else if(dv&&dh)pick(p.v||!p.h?'v':'h');risSeen[e]={v:p.v,h:p.h};}}
+function risleySVG(game,e){const {x,y}=RIS[e],tx=x+(e==="OD"?-26:26),R=RIS_R,axis=risAxis[e],val=game.prismOf(e)[axis],z=risZero(e,axis),c=risCoef(e,axis),pt=(a,r)=>[x+Math.sin(a*Math.PI/180)*r,y-Math.cos(a*Math.PI/180)*r].map(v=>v.toFixed(1));
+ let ticks='';for(let d=-20;d<=20;d+=2){const a=z+d*DEG_PER_PRISM,[x1,y1]=pt(a,R-9-(d%10===0?7:3)),[x2,y2]=pt(a,R-9);ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d?'#d9ded5':'#ffd36b'}" stroke-width="${d%10===0?2.4:1.2}"/>`;}
+ // Base-direction words at the two scale ends (positive / negative swing).
+ const lab=(sgn)=>{const [lx,ly]=pt(z+sgn*c*17*DEG_PER_PRISM,R-23);return `<text x="${lx}" y="${(+ly+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="bold" fill="#f0d79a">${risDir(e,axis,sgn)}</text>`;};
+ const na=z+c*val*DEG_PER_PRISM,[nx,ny]=pt(na,R-8),[bx1,by1]=pt(na-90,7),[bx2,by2]=pt(na+90,7),txt=val?Math.abs(val)+'Δ':'0Δ',dir=val?risDir(e,axis,val):(axis==='v'?'BU/BD':'BI/BO');
+ return `<g data-risley="${e}" data-cx="${x}" data-cy="${y}"><title>${e} 旋轉稜鏡（Risley）：繞圈拖曳轉動改度數，指針指向基底方向；點一下轉盤或下方標籤切換 BU/BD ⇄ BI/BO；滾輪上＝加量、下＝減量</title>`
+ +`<path d="M${x} ${y+R-4}V${y+R+10}" stroke="#58695c" stroke-width="8"/>`
+ +`<g data-risley-knob="${e}" style="cursor:grab;touch-action:none"><circle cx="${x}" cy="${y}" r="${R}" fill="url(#chrome)" stroke="#d8bd80" stroke-width="3" filter="url(#shadow)"/><circle cx="${x}" cy="${y}" r="${R-8}" fill="#182523" stroke="#4f5653" stroke-width="2"/>${ticks}${lab(1)}${lab(-1)}`
+ +`<polygon points="${nx},${ny} ${bx1},${by1} ${bx2},${by2}" fill="#d82d2b" stroke="#f2c3b6" stroke-width="1"/><circle cx="${x}" cy="${y}" r="24" fill="url(#metal-centre)" stroke="#737c79"/>`
+ +`<text x="${x}" y="${y+1}" text-anchor="middle" font-size="19" font-weight="bold" font-family="Arial" fill="#102722">${txt}</text><text x="${x}" y="${y+16}" text-anchor="middle" font-size="11" font-weight="bold" font-family="Arial" fill="#102722">${dir}</text><circle cx="${x}" cy="${y}" r="${R+2}" fill="transparent"/></g>`
+ +`<g data-risley-axis="${e}" style="cursor:pointer"><rect x="${tx-38}" y="${y+R+4}" width="76" height="24" rx="10" fill="#102722eb" stroke="#d8bd80" stroke-width="1.5"/><text x="${tx}" y="${y+R+21}" text-anchor="middle" font-size="12" font-family="Arial" fill="#f4e3b0">${e} ${axis==='v'?'BU/BD':'BI/BO'} ⇄</text></g></g>`;}
+function hosts(){return ['instrument-host','zoom-host'].map(id=>$(id)?.querySelector('svg')).filter(Boolean);}
 // Visible prism in front of each sight hole on the instrument (examiner's view: OD on the left).
-function overlay(game){const svg=$('instrument-host').querySelector('svg');if(!svg)return;svg.querySelector('#prism-overlay')?.remove();if(!game.hasLoosePrism())return;let s='';
+function overlay(game){risSync(game);for(const svg of hosts())overlayOn(game,svg);}
+function overlayOn(game,svg){svg.querySelector('#risley-overlay')?.remove();const rEl=document.createElementNS('http://www.w3.org/2000/svg','g');rEl.id='risley-overlay';rEl.innerHTML=eyes.map(e=>risleySVG(game,e)).join('');svg.append(rEl);
+ svg.querySelector('#prism-overlay')?.remove();if(!game.hasLoosePrism())return;let s='';
  for(const e of eyes){const p=game.prismOf(e);if(!p.v&&!p.h)continue;const k=e==='OD'?-1:1,ax=500+k*(200+(game.phoro.pd-63)*2),ay=330,bx=(e==='OD'?-1:1)*p.h,by=-p.v,ang=Math.atan2(bx,-by)*180/Math.PI,t=game.prismText(e);
   // The sight hole itself is covered by the retinoscope canvas, so the prism (base drawn thick) sits in a tag under it.
   const w=Math.max(124,t.length*11+56);s+=`<g data-prism-eye="${e}"><rect x="${ax-w/2}" y="${ay+54}" width="${w}" height="36" rx="6" fill="#102722eb" stroke="#d8bd80" stroke-width="2"/><g transform="translate(${ax-w/2+22} ${ay+72}) rotate(${ang.toFixed(1)})"><path d="M-12-9H12L0 12Z" fill="#d8bd80" fill-opacity=".55" stroke="#f0d79a" stroke-width="2"/><path d="M-13-9H13" stroke="#fff3c4" stroke-width="4"/></g><text x="${ax-w/2+40}" y="${ay+79}" font-size="19" font-family="Arial" fill="#f4e3b0">${esc(t)}</text></g>`;}
@@ -47,7 +69,27 @@ $('balance-host').onclick=e=>{const b=e.target.closest('button');if(!b||!g()||ap
  if(b.dataset.bstep)return game.balStep(b.dataset.eye,+b.dataset.bstep);if(b.dataset.ou)return game.ouStep(+b.dataset.ou);
  const f={'start-vpd':()=>game.startBalance('vpd'),'start-pdd':()=>game.startBalance('pdd'),open:()=>game.balOpen(),check07:()=>game.balCheck07(),preset:()=>game.balPlacePrism(),two:()=>game.balAskTwo(),compare:()=>game.balCompare(),'rg-bottom':()=>game.balAskRG('bottom'),'rg-top':()=>game.balAskRG('top'),record:()=>game.balRecord(),remove:()=>game.balRemovePrism(),'ou-fog':()=>game.ouFog(),'ou-read':()=>game.ouReadVA(),'ou-compare':()=>game.ouCompare(),'ou-record':()=>game.ouRecord(),'ou-quick':()=>game.quickOU(),cancel:()=>game.cancelBalance()};f[b.dataset.pb]?.();};
 // The phoropter face re-renders its SVG on the next animation frame; re-attach the prism after it.
-new MutationObserver(()=>{const game=g(),svg=$('instrument-host').querySelector('svg');if(game&&svg&&game.hasLoosePrism()&&!svg.querySelector('#prism-overlay'))overlay(game);}).observe($('instrument-host'),{childList:true,subtree:true});
+const reattach=()=>{const game=g();if(!game)return;for(const svg of hosts())if(!svg.querySelector('#risley-overlay'))overlayOn(game,svg);};
+for(const id of ['instrument-host','zoom-host']){const host=$(id);if(!host)continue;new MutationObserver(reattach).observe(host,{childList:true,subtree:true});bindRisley(host);}
+// Direct manipulation of the Risley dial. Listeners sit on the host in the capture phase so the phoropter
+// face's own knob drag never sees these pointers; pointer capture on the host survives the face re-render.
+let lastToggle=0;function toggleAxis(e){if(!g()||api.busy)return;lastToggle=Date.now();risAxis[e]=risAxis[e]==='v'?'h':'v';render();}
+function bindRisley(host){let drag=null;
+ const svgPoint=(svg,x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(svg.getScreenCTM());};
+ host.addEventListener('pointerdown',ev=>{const t=ev.target.closest?.('[data-risley-knob],[data-risley-axis]');if(!t)return;ev.stopImmediatePropagation();ev.preventDefault();if(!g()||api.busy)return;
+  const e=t.dataset.risleyKnob||t.dataset.risleyAxis,svg=t.ownerSVGElement,c=svgPoint(svg,RIS[e].x,RIS[e].y);
+  drag={e,axisTab:!!t.dataset.risleyAxis,cx:c.x,cy:c.y,x0:ev.clientX,y0:ev.clientY,turned:0,last:Math.atan2(ev.clientY-c.y,ev.clientX-c.x),acc:0,id:ev.pointerId};try{host.setPointerCapture(ev.pointerId);}catch{}window.__pfDrag=true;},true);
+ host.addEventListener('pointermove',ev=>{if(!drag||ev.pointerId!==drag.id)return;ev.stopImmediatePropagation();if(drag.axisTab)return;const a=Math.atan2(ev.clientY-drag.cy,ev.clientX-drag.cx);let da=(a-drag.last)*180/Math.PI;if(da>180)da-=360;if(da<-180)da+=360;drag.last=a;drag.acc+=da;drag.turned+=Math.abs(da);
+  const step=DEG_PER_PRISM/2,n=Math.trunc(drag.acc/step);if(!n)return;drag.acc-=n*step;drag.moved=true;const game=g(),e=drag.e,axis=risAxis[e],cur=game.prismOf(e)[axis],next=Math.max(-20,Math.min(20,cur+risCoef(e,axis)*n*.5));if(next!==cur){game.setPrism(e,axis,next);}},true);
+ const end=ev=>{if(!drag||ev.pointerId!==drag.id)return;ev.stopImmediatePropagation();const d=drag,game=g();drag=null;window.__pfDrag=false;try{host.releasePointerCapture(ev.pointerId);}catch{}if(!game||ev.type==='pointercancel')return;
+  const tap=!d.moved&&d.turned<6&&Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)<8;if(d.axisTab||tap){toggleAxis(d.e);return;}if(d.moved)game.say(`${d.e} 旋轉稜鏡：${game.prismText(d.e)}`);};
+ host.addEventListener('pointerup',end,true);host.addEventListener('pointercancel',end,true);
+ // iOS Safari: keep the page from scrolling while a finger turns the dial.
+ host.addEventListener('touchstart',ev=>{if(ev.target.closest?.('[data-risley-knob]'))ev.preventDefault();},{capture:true,passive:false});
+ // Fallback for the axis tab when no pointer tap reached it (e.g. touch retargeting); skip if pointerup just toggled.
+ host.addEventListener('click',ev=>{const t=ev.target.closest?.('[data-risley-axis]');if(!t)return;ev.stopImmediatePropagation();if(Date.now()-lastToggle>500)toggleAxis(t.dataset.risleyAxis);},true);
+ host.addEventListener('touchmove',ev=>{if(drag)ev.preventDefault();},{capture:true,passive:false});
+ host.addEventListener('wheel',ev=>{const t=ev.target.closest?.('[data-risley-knob]');if(!t||!g()||api.busy)return;ev.preventDefault();ev.stopImmediatePropagation();const e=t.dataset.risleyKnob,axis=risAxis[e],game=g(),cur=game.prismOf(e)[axis];game.setPrism(e,axis,(cur<0?-1:1)*Math.max(0,Math.abs(cur)+(ev.deltaY<0?.5:-.5)));game.say(`${e} 旋轉稜鏡：${game.prismText(e)}`);},{capture:true,passive:false});}
 window.addEventListener('clinic2d:mount',()=>{detach?.();detach=g().on(render);render();api.chart=api.chart;});
 window.PrismBalanceUI={renderChart,handles};
 })();
