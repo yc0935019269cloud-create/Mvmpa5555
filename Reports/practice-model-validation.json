@@ -1,6 +1,6 @@
 {
-  "date": "2026-10-26T15:16:33.265Z",
-  "checks": 614,
+  "date": "2026-12-08T02:01:43.803Z",
+  "checks": 615,
   "status": "passed",
   "scenarios": {
     "chartPlates": 30,
@@ -603,7 +603,8 @@
     "PASS assisted MPMVA records letter-level VA notation",
     "PASS retinoscopy VA button measures without secretly changing lenses or subtracting WD",
     "PASS partial letter readings produce VA plus/minus suffixes",
-    "PASS red-green endpoint starts with first green",
+    "PASS red-green gives equal clarity at the true endpoint",
+    "PASS extra minus starts with first green",
     "PASS repeating the same lens does not count as another minus step",
     "PASS two real minus steps can produce consecutive green responses",
     "PASS duochrome never automatically retreats the negative lens",

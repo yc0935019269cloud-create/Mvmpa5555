@@ -1,0 +1,19 @@
+#prism-panel{font-size:13px}
+#prism-panel button{font-size:12px;padding:6px 8px;min-height:34px;margin:0;min-width:0;white-space:normal;line-height:1.4}
+.prism-eye{display:grid;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prism-eye strong{font-size:12px;color:var(--muted)}
+.prism-row{display:grid;grid-template-columns:minmax(0,1.4fr) 38px minmax(44px,.7fr) 38px;gap:6px;align-items:center}
+.prism-row output{text-align:center;font:600 14px/1 ui-monospace,monospace;color:var(--gold)}
+.prism-row .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#prism-panel button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.prism-actions,.pb-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.pb-grid .full{grid-column:1/-1}
+.pb-intro,.pb-hint{margin:6px 0;line-height:1.7}
+.pb-hint{color:var(--gold);border-left:2px solid var(--gold);padding-left:8px}
+.pb-sub{margin:12px 0 0;font-size:12px;color:var(--muted);letter-spacing:.06em}
+.pb-steps{margin:8px 0;padding-left:20px;line-height:1.6;font-size:12px}
+.pb-steps li{margin:2px 0;color:var(--muted)}
+.pb-steps li.ok{color:var(--mint)}
+.pb-lens{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;margin-top:8px}
+.pb-lens span{font:12px ui-monospace,monospace;white-space:nowrap}
+@media(max-width:760px){#prism-panel{width:100%;box-sizing:border-box}}
