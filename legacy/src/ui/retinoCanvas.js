@@ -13,9 +13,10 @@ export class RetinoView {
     this.cv.width = Math.round(W * this.dpr); this.cv.height = Math.round(H * this.dpr);
     this.ctx = this.cv.getContext('2d');
     this.game = game;
-    this.eye = 'OD';
-    this.angle = 90; // 光條線的方向(度)
-    this.auto = true;
+    this.listeners = new Set(); // 階段四:狀態變了(角度、眼別、自動掃、掃描次數)通知外部
+    this._eye = 'OD';
+    this._angle = 90; // 光條線的方向(度)
+    this._auto = true;
     this.slow = false;
     this.hintOn = game.mode !== 'exam'; // 顯示「順動/逆動」判讀(教學用)
     this.manualS = null;
@@ -55,11 +56,51 @@ export class RetinoView {
       this.gestureSwept = true;
       this.sweepCount++;
       this.onSweep?.(this.angle);
+      this.notify();
     }
     this.prevS = s;
     this.lastMoveAt = now;
     this.lastInteract = now;
     return s;
+  }
+
+  // ===== 階段四:可外部控制的入口 =====
+  // 外面只需要 setState(設定)與 subscribe(狀態變了通知我)。角度、眼別、自動掃直接指定屬性也會通知。
+  get angle() { return this._angle; }
+  set angle(v) { v = +v; if (!Number.isFinite(v) || v === this._angle) return; this._angle = v; this.notify(); }
+  get eye() { return this._eye; }
+  set eye(v) { if (v === this._eye) return; this._eye = v; this.notify(); }
+  get auto() { return this._auto; }
+  set auto(v) { v = !!v; if (v === this._auto) return; this._auto = v; this.notify(); }
+  getState() {
+    return { angle: this._angle, eye: this._eye, auto: this._auto, sweep: +(this.manualS ?? (this._auto ? this.s : this.restS)).toFixed(3), dragging: this.manualS !== null, sweepCount: this.sweepCount, blink: this.blinkOn };
+  }
+  // 掃描區上的點(-1..1,右、下為正)投影到光條掃動方向,與在畫布上拖曳同一套換算
+  pointToS(x, y) {
+    const phi = rad(this._angle + 90);
+    return (x * Math.cos(phi) - y * Math.sin(phi)) * 1.2;
+  }
+  // patch:{angle, eye, auto, blink, sweep(-1.1..1.1)|point:[x,y], fresh(新手勢開始), release(手勢結束)}
+  setState(p = {}) {
+    if (p.angle !== undefined && Number.isFinite(+p.angle)) {
+      const a = ((Math.round(+p.angle) - 1) % 180 + 180) % 180 + 1;
+      if (this.onAngle) this.onAngle(a); else this.angle = a;
+    }
+    if (p.eye === 'OD' || p.eye === 'OS') this.eye = p.eye;
+    if (p.auto !== undefined) this.auto = p.auto;
+    if (p.blink !== undefined) this.blinkOn = !!p.blink;
+    let s = null;
+    if (Array.isArray(p.point) && p.point.every(Number.isFinite)) s = this.pointToS(p.point[0], p.point[1]);
+    else if (p.sweep !== undefined && Number.isFinite(+p.sweep)) s = +p.sweep;
+    if (s !== null) { this.auto = false; this.restS = this.moveTo(s, { fresh: !!p.fresh }); }
+    if (p.release) { this.prevS = null; this.gestureSwept = false; }
+    return this.getState();
+  }
+  subscribe(cb) { this.listeners.add(cb); return () => this.listeners.delete(cb); }
+  notify() {
+    if (!this.listeners?.size || this.notifyQueued) return;
+    this.notifyQueued = true;
+    queueMicrotask(() => { this.notifyQueued = false; const st = this.getState(); for (const cb of this.listeners) { try { cb(st); } catch (e) { console.error(e); } } });
   }
 
   rotateBy(d) {

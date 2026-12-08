@@ -14,7 +14,7 @@ $('case-form').onsubmit=e=>{e.preventDefault();try{mount(new Practice(readCase()
 $('resume').onclick=()=>{try{mount(Practice.restore(JSON.parse(localStorage.getItem(storageKey))));}catch(err){$('setup-error').textContent='無法恢復：'+err.message;}};
 $('new-case').onclick=()=>{clearTranscript();store();unsubscribe?.();ret?.stop();face?.destroy();$('practice').hidden=true;$('setup').hidden=false;$('new-case').hidden=true;$('resume').hidden=!resumeAvailable();};
 function mount(g){unsubscribe?.();face?.destroy();ret?.stop();game=g;if(g.def.phase==='jcc')g.initJccFlow();window.refractionGame=g;lastStage=-1;$('setup').hidden=true;$('practice').hidden=false;$('new-case').hidden=false;
- face=new O.PhoropterFace(g);attachJccDrag(face);clearTranscript();$('instrument-host').replaceChildren(face.el,instrumentTranscript);ret=new O.RetinoView($('retino-canvas'),g);ret.auto=false;ret.hintOn=false;ret.idleHint=true;ret.blinkOn=$('blink-toggle').checked;ret.onAngle=setAngle;ret.onSweep=a=>{if(game?.def.phase==='ret'&&!game.retinoLowered)game.registerSweep(a);};ret.eye=g.activeEye;ret.angle=+$('streak-angle').value;face.attachRetino(ret);ret.start();$('streak-angle').dispatchEvent(new Event('input'));unsubscribe=g.on(update);renderHardware();renderLensControls();update();window.dispatchEvent(new CustomEvent('clinic2d:mount'));}
+ face=new O.PhoropterFace(g);attachJccDrag(face);clearTranscript();$('instrument-host').replaceChildren(face.el,instrumentTranscript);ret=new O.RetinoView($('retino-canvas'),g);ret.auto=false;ret.hintOn=false;ret.idleHint=true;ret.blinkOn=$('blink-toggle').checked;ret.onAngle=setAngle;ret.onSweep=a=>{if(game?.def.phase==='ret'&&!game.retinoLowered)game.registerSweep(a);};ret.eye=g.activeEye;ret.angle=+$('streak-angle').value;face.attachRetino(ret);ret.start();$('streak-angle').dispatchEvent(new Event('input'));retinoBind();unsubscribe=g.on(update);renderHardware();renderLensControls();update();window.dispatchEvent(new CustomEvent('clinic2d:mount'));}
 const guide={ret:'旋轉光條找主子午線，來回掃描；調球面、柱面與軸，記錄兩眼 Gross 檢影。先不扣工作距離。',wd:'核對本輪工作距離，只從兩眼球面扣除工作距離度數；保留柱面與軸。',va:'這一頁直接提供雙眼淨檢影 VA。低於 0.8 時亦列出預測針孔 VA。',mp1:'加 +0.75D 霧視，再以 0.25D 逐格減正，每次核對 VA，找出維持最佳視力的最大正度數。',duo:'紅清加負、綠清加正，以 0.25D 微調；連續兩次加負都回綠時，自行退回一格負鏡後記錄。',jcc:'依患者對兩片的文字回答調整軸與柱面。A 比較軸；P 比較度數；選定後複核並收回 JCC，再記錄。',mp2:'JCC 後先加 +0.50D 再霧視，逐格減正並核對直接給出的 VA，記錄最終最大正度數。',done:'比較雙眼最後結果與設定終點，回看淨檢影、第一次 MPMVA、紅綠與 JCC 的調整。'};
 function renderPhase(){const d=game.def,p=d.phase;chart=p==='duo'?'duo':p==='jcc'?'dots':'E';$('phase-tools').innerHTML='';$('guidance').textContent=guide[p];let html='';
  // 2026-12-08：#phase-tools 只放操作鈕（扣工作距離、霧視、核對 VA、比較鏡片、問紅綠）；教學提示文字照 10-27 規定不放。
@@ -33,7 +33,7 @@ function update(){if(!game)return;const d=game.def,p=d.phase;if(lastStage!==game
  $('wd-label').textContent=`${game.wdCm} cm · ${game.wdD.toFixed(2)}D`;syncWD();
  if($('wd-values'))$('wd-values').textContent=eyes.map(e=>`${e} Gross：${O.fmtRx(game.records[e].ret.rx)}`).join('；');
  if($('net-va'))$('net-va').textContent=eyes.map(e=>{const l=game.records[e].net.rx,v=game.acuity(e,l);return `${e} ${O.fmtRx(l)} · VA ${v.toFixed(1)}${v<.8?' · PH '+game.acuity(e,l,true).toFixed(1):''}`;}).join('\n');
- renderPatient();syncHardware();syncLens();renderRecords();$('event-log').replaceChildren(...game.events.slice(-35).reverse().map(v=>{const t=document.createElement('div');t.textContent=v.stage+' · '+v.text;return t;}));queueStore();
+ renderPatient();syncHardware();syncLens();renderRecords();retinoEmit();$('event-log').replaceChildren(...game.events.slice(-35).reverse().map(v=>{const t=document.createElement('div');t.textContent=v.stage+' · '+v.text;return t;}));queueStore();
 }
 function renderPatient(){if(window.RemotePractice?.renderChart(game))return;if(window.PrismBalanceUI?.renderChart(game,chart))return;const e=game.activeEye,l=game.phoro[e],blocked=game.phoro.occ[e]||!game.phoro.aperture||l.aux==='OC';const va=game.acuity(e);$('current-va').textContent=`${e} 目前直接給定 VA：${blocked?'遮蓋中':game.vaDetail(e).text}${game.phoro.jcc.mode!=='off'?' · JCC '+game.phoro.jcc.mode+'，鏡片 '+game.phoro.jcc.pos:''}`;
  let symbols='';if(chart==='E'){for(let i=0;i<5;i++){const a=[0,90,270,180,90][i];symbols+=`<path d="M-14-14H14V-8H-8V-3H10V3H-8V8H14V14H-14Z" transform="translate(${45+i*58},112) rotate(${a})" fill="#111"/>`;}}
@@ -101,6 +101,27 @@ async function askAnimatedJCC(){if(!game||jccBusy)return;const target=game;targe
  if(game!==target||signature!==JSON.stringify([target.activeEye,target.lens(),target.phoro.jcc.mode])){line('鏡片或模式已改動，請重新比較。');return;}const answer=target.askJCC(),match=answer.match(/病患：「([^」]+)」/);line('病患：'+(match?match[1]:answer));
  }finally{showTranscript(instrumentTranscript.textContent,true);jccBusy=false;document.body.classList.remove('jcc-busy');controls.forEach(e=>e.disabled=false);}}
 async function askAnimatedDuo(e){if(!game||jccBusy)return;const target=game;clearTranscript();jccBusy=true;document.body.classList.add('jcc-busy');const controls=Array.from(document.querySelectorAll('#practice button,#practice input,#practice select,#new-case'));controls.forEach(b=>b.disabled=true);try{target.beginAssistedPhase(e,'duo');chart='duo';renderPatient();const question='驗光師：'+(e==='OD'?'右眼':'左眼')+'，紅色和綠色哪個顏色比較清楚？';showTranscript(question);target.say(question);await new Promise(r=>setTimeout(r,650));if(game!==target)return;target.quickDuo(e);showTranscript(question+'\n'+target.message,true);}finally{jccBusy=false;document.body.classList.remove('jcc-busy');controls.forEach(b=>b.disabled=false);}}
+// 檢影鏡階段四（2026-12-08）：可外部控制的入口。外面只用 set（設定）與 on（狀態變了通知我）；手機握把就是接這裡。
+// 例：RetinoControl.set({angle:45}) 把光條轉到 45°；RetinoControl.set({point:[0.5,0]}) 把光條拖到掃描區右側（與畫布拖曳同一套換算）。
+// 欄位：angle 1–180、on（拿起／收起）、eye OD／OS（只在檢影步驟切換）、auto 連續掃描、scan:true 自動掃 2 秒、sweep -1.1..1.1 或 point [x,y]、fresh／release 手勢開始／結束。
+const retinoListeners=new Set();let retinoUnsub=null,retinoLast='';
+function retinoState(){if(!game||!ret)return null;const p=game.def.phase,on=!game.retinoLowered;return {...ret.getState(),phase:p,on,active:p==='ret'&&on,eye:game.activeEye,scans:game.h?.scans?.length??0};}
+function retinoEmit(){const st=retinoState();if(!st)return;const key=JSON.stringify([st.angle,st.phase,st.on,st.eye,st.auto,st.sweepCount,st.scans]);if(key===retinoLast)return;retinoLast=key;for(const cb of retinoListeners){try{cb(st);}catch(e){console.error(e);}}}
+function retinoBind(){retinoUnsub?.();retinoLast='';retinoUnsub=ret.subscribe(retinoEmit);}
+const RetinoControl={
+ get:retinoState,
+ set(p={}){if(!game||!ret||!p||typeof p!=='object')return retinoState();
+  if(p.on!==undefined&&!!p.on===!!game.retinoLowered)$('retino-toggle').click();
+  if((p.eye==='OD'||p.eye==='OS')&&p.eye!==game.activeEye&&game.def.phase==='ret'){game.assisted=true;game.setActiveEye(p.eye);}
+  if(p.angle!==undefined&&Number.isFinite(+p.angle))setAngle(+p.angle);
+  const active=game.def.phase==='ret'&&!game.retinoLowered;
+  if(p.auto!==undefined&&active&&!!p.auto!==$('auto-scan').checked){$('auto-scan').checked=!!p.auto;$('auto-scan').dispatchEvent(new Event('change'));}
+  if(p.scan&&active)scan();
+  if(active&&(p.point!==undefined||p.sweep!==undefined||p.release)){if($('auto-scan').checked&&(p.point!==undefined||p.sweep!==undefined)){$('auto-scan').checked=false;$('auto-scan').dispatchEvent(new Event('change'));}ret.setState({point:p.point,sweep:p.sweep,fresh:!!p.fresh,release:!!p.release});}
+  retinoEmit();return retinoState();},
+ on(cb){if(typeof cb!=='function')return ()=>{};retinoListeners.add(cb);return ()=>retinoListeners.delete(cb);}
+};
+window.RetinoControl=RetinoControl;
 window.Practice2DUI={get game(){return game;},get busy(){return jccBusy;},get chart(){return chart;},set chart(v){chart=v;if(game)renderPatient();},askJCC:askAnimatedJCC,askDuo:askAnimatedDuo};
 window.addEventListener('beforeunload',store);
 })();
