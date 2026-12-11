@@ -16,7 +16,7 @@
 .rp-link .link-request{display:flex;gap:6px}
 .rp-link button{width:100%;margin:0!important;font-size:12px;min-height:34px;padding:6px}
 .rp-link.rp-compact #rp-qr,.rp-link.rp-compact #rp-hint,.rp-link.rp-compact #rp-open-remote{display:none}
-/* Right column while practising: projection + patient response first (sticky), then the record buttons. */
+/* Right column while practising: projection + patient response first (in normal flow so lower buttons are never covered), then the record buttons. */
 #rp-dock{display:grid;gap:10px}
 body.remote-practice .patient-side>*{order:6}
 body.remote-practice .patient-side>#rp-dock{order:0}
@@ -36,4 +36,3 @@ body.remote-practice .patient-answer p{margin:6px 0 0;font-size:16px;line-height
 #rp-status{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
 /* The retinoscope is only used in the two retinoscopy steps; afterwards that panel keeps just the JCC controls. */
 body.remote-practice:not([data-rp-phase="ret"]) #retino-tool,body.remote-practice:not([data-rp-phase="ret"]) #wd-switch{display:none}
-@media(min-width:1081px){body.remote-practice:not([data-rp-phase="ret"]) #rp-dock{position:sticky;top:8px;z-index:4;background:var(--bg,#0e1b21);box-shadow:0 8px 12px -8px #000a;border-radius:12px}}
