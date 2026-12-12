@@ -1,0 +1,40 @@
+/* 2026-12-12 問診按鈕＋長按輪盤。只作用在 .aw-*、#ask-wheel、#ask-remote。 */
+[data-aw-cat]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+[data-aw-cat].aw-off{opacity:.45}
+/* 綠圈區：SVG 1000×760 中 x 402–598（軸盤外緣 393／607）、y 595–713（兩眼下方、左右 CYL/AXIS 轉盤之間） */
+.pfinner{container-type:inline-size}
+.aw-face{position:absolute;left:40.2%;top:78.3%;width:19.6%;height:15.5%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:18% 5%;z-index:3;line-height:1.1}
+.aw-face button{margin:0;padding:0;min-height:0;min-width:0;border-radius:1cqw;border:.2cqw solid #d8bd80;background:#102722eb;color:#f4e3b0;font-size:1.6cqw;font-weight:700;letter-spacing:.05em;box-shadow:0 .3cqw .6cqw #0008;cursor:pointer}
+.aw-face button:hover,.aw-face button:focus-visible{background:#1d3d36;outline:none;border-color:#ffe6a0}
+.aw-row{display:none}
+@media(max-width:600px){
+ .aw-face{display:none}
+ .aw-row{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0 0}
+}
+.aw-row button,.aw-rrow button{margin:0;padding:4px 2px;min-height:44px;min-width:0;font-size:14px;font-weight:700;border-color:var(--gold,#d8bd80);color:var(--gold,#d8bd80);white-space:nowrap}
+#zoom-host .aw-face{display:none}
+/* 輪盤：以按下點為圓心，畫面上固定 220px，不跟儀器圖縮放 */
+#ask-wheel{position:fixed;width:220px;height:220px;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;touch-action:none}
+#ask-wheel[hidden]{display:none}
+#ask-wheel svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 14px #000c)}
+#ask-wheel .aw-item path{fill:#13262aee;stroke:#d8bd80;stroke-width:1.5}
+#ask-wheel .aw-item text{fill:#f4e3b0;font-size:12.5px;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
+#ask-wheel .aw-item.aw-sel path{fill:#d8bd80}
+#ask-wheel .aw-item.aw-sel text{fill:#102722}
+#ask-wheel .aw-item.aw-off path{fill:#13262a99;stroke:#6b7774}
+#ask-wheel .aw-item.aw-off text{opacity:.4;text-decoration:line-through}
+#ask-wheel .aw-item.aw-off.aw-sel path{fill:#5a2a2acc;stroke:#e08a7a}
+#ask-wheel .aw-hub{fill:#071114;stroke:#8caea3;stroke-width:1.5}
+#ask-wheel .aw-hub.aw-sel{stroke:#ffe6a0}
+#ask-wheel .aw-hub-t{fill:#b4c5c1;font-size:11px;text-anchor:middle}
+#ask-wheel .aw-tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:min(320px,92vw);padding:6px 10px;border-radius:8px;background:#071114f0;border:1px solid #8caea3;color:#f4e3b0;font-size:14px;line-height:1.5;text-align:center;white-space:normal}
+#ask-wheel .aw-tip.bad{border-color:#e08a7a;color:#ffcfc4}
+body.aw-open{overscroll-behavior:none}
+/* 手機遙控器頁 */
+#ask-remote{max-width:380px;margin:6px auto 0;padding:0 4px}
+#ask-remote[hidden]{display:none}
+.aw-remote-head{font-size:13px;color:var(--gold,#d8bd80);margin:0 0 4px}
+.aw-remote-head small{color:var(--muted,#8a9a97);font-size:11px;margin-left:6px}
+.aw-rrow{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+@media(max-width:359px){.aw-rrow{grid-template-columns:repeat(3,1fr)}}
+.aw-reply{margin:6px 0 0;min-height:2.6em;font-size:13px;line-height:1.5;color:#f4e3b0;white-space:pre-line;overflow-wrap:anywhere}

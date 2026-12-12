@@ -46,7 +46,7 @@ globalThis.ACP8Plate=plateSVG;
 // 'retino'（2026-12-08 手機當檢影鏡握把）：{angle?:1–180, x?,y?:-1..1, phase?:'start'|'move'|'end'}，只有 2D 驗光頁遙控練習模式會套用；投影幕頁忽略。 screen -> remote: {v,type:'state',ack,state}|{v,type:'busy',to}|{v,type:'closed'}.
 // The screen owns all state and only accepts whitelisted keys; the transport is swappable (stage 0 uses BroadcastChannel, same browser only).
 const LINK_VERSION=1,LINK_KEYS=new Set([...CHARTS.map(c=>'chart:'+c.id),'open','horizontal','vertical','single','left','right','up','down','rg','program-next','program-prev','program','reset','light']);
-function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='sheet-key')return m.force===undefined||typeof m.force==='boolean';if(m.type==='retino'){const n=(v,lo,hi)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi);return n(m.angle,1,180)&&n(m.x,-1,1)&&n(m.y,-1,1)&&(m.y===undefined||m.x!==undefined)&&(m.phase===undefined||['start','move','end'].includes(m.phase));}
+function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='sheet-key')return m.force===undefined||typeof m.force==='boolean';if(m.type==='ask')return typeof m.key==='string'&&/^[a-z0-9-]{1,20}$/.test(m.key);if(m.type==='retino'){const n=(v,lo,hi)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi);return n(m.angle,1,180)&&n(m.x,-1,1)&&n(m.y,-1,1)&&(m.y===undefined||m.x!==undefined)&&(m.phase===undefined||['start','move','end'].includes(m.phase));}
  if(m.type==='power')return typeof m.resetHeld==='boolean';return ['begin-programming','hello','bye'].includes(m.type);}
 function stateMessage(model,ack=null){return {v:LINK_VERSION,type:'state',ack,state:{chart:model.chart,name:get(model.chart).name,mask:model.mask,row:model.row,col:model.col,rg:model.rg,power:model.power,lamp:model.lamp,program:model.program,step:model.step,steps:model.programs[model.program].length,editing:model.editing,armed:model.armed,message:model.message}};}
 function broadcastTransport(code){if(typeof BroadcastChannel!=='function')return null;const ch=new BroadcastChannel('clinic.acp8.remote.v1.'+code),t={kind:'BroadcastChannel',onmessage:null,send(m){try{ch.postMessage(m);}catch{}},close(){ch.close();}};ch.onmessage=e=>t.onmessage?.(e.data);return t;}
@@ -168,7 +168,7 @@ if(role!=='solo'){
    const flash=(el,cls)=>{if(!el)return;el.classList.remove('sent','lost');void el.getBoundingClientRect();el.classList.add(cls);clearTimeout(el._flash);el._flash=setTimeout(()=>el.classList.remove(cls),cls==='lost'?1200:260);};
    const buzz=p=>{try{navigator.vibrate?.(p);}catch{}};
    // Fit the whole key area into the space left under the status bar (visual viewport height on phones), keeping the photo's aspect ratio.
-   const size=()=>{photo.style.width=photo.style.height='';const top=photo.getBoundingClientRect().top+scrollY,avail=(globalThis.visualViewport?.height||innerHeight)-top-12,maxW=$('remote-host').clientWidth-8;
+   const size=()=>{photo.style.width=photo.style.height='';const top=photo.getBoundingClientRect().top+scrollY,avail=(globalThis.visualViewport?.height||innerHeight)-top-12-(($('ask-remote')&&!$('ask-remote').hidden)?$('ask-remote').offsetHeight+6:0),maxW=$('remote-host').clientWidth-8;
     let h=Math.max(300,avail),w=h*VB[2]/VB[3];if(w>maxW){w=maxW;h=w*VB[3]/VB[2];}photo.style.width=w.toFixed(1)+'px';photo.style.height=h.toFixed(1)+'px';};
    addEventListener('resize',size);globalThis.visualViewport?.addEventListener('resize',size);if(globalThis.ResizeObserver){const ro=new ResizeObserver(size);['link-panel','remote-state'].forEach(id=>ro.observe($(id)));ro.observe(document.querySelector('.remote-studio .status'));}size();
    return {notice,flash,buzz,size};})();
@@ -212,9 +212,11 @@ if(role!=='solo'){
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){net?.kick();sendCommand({type:'hello'});wakeUp();}});addEventListener('pointerdown',wakeUp,{once:true});wakeUp();
    addEventListener('pagehide',()=>{sendCommand({type:'bye'});net?.close();});
    setInterval(()=>{if(!denied)sendCommand({type:'hello'});status();},2000);sendCommand({type:'hello'});status();
-   globalThis.remoteLink={role,code,id:me,transport:'BroadcastChannel+PeerJS',send(c){if(c&&(c.type==='retino'||c.type==='sheet-key'))sendCommand(c);},get state(){return state;},get connected(){return !busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;},get netState(){return netState;},get peerOpen(){return !!net?.open;},get lastRtt(){return lastRtt;},get pending(){return pending;},get hasToken(){return !!token;},get wakeLock(){return !!wake;}};
+   globalThis.remoteLink={role,code,id:me,transport:'BroadcastChannel+PeerJS',send(c){if(c&&(c.type==='retino'||c.type==='sheet-key'||c.type==='ask'))sendCommand(c);},get state(){return state;},get connected(){return !busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;},get netState(){return netState;},get peerOpen(){return !!net?.open;},get lastRtt(){return lastRtt;},get pending(){return pending;},get hasToken(){return !!token;},get wakeLock(){return !!wake;}};
    // 手機當檢影鏡握把（同一配對，「⋯」選單切換）：另載 retino-handle.js／css，遙控器畫面不變。
    {const l=document.createElement('link');l.rel='stylesheet';l.href='retino-handle.css?v=20261212-3';document.head.append(l);loadLib('retino-handle.js?v=20261212-3');}
+   // 問診輪盤（2026-12-12）：遙控器照片下方一排類別按鈕，長按出輪盤；只在連上 2D 驗光頁（state 帶 ask）時出現。
+   {const l=document.createElement('link');l.rel='stylesheet';l.href='ask-wheel.css?v=20261214-1';document.head.append(l);loadLib('ask-wheel.js?v=20261214-1');}
    // 手機期末考紀錄單（2026-12-12）：浮動面板＋自訂小鍵盤，可最小化成狀態列上的小鈕；資料存在手機 localStorage。
    {const l=document.createElement('link');l.rel='stylesheet';l.href='phone-sheet.css?v=20261214-1';document.head.append(l);loadLib('phone-sheet-model.js?v=20261214-1').then(()=>loadLib('phone-sheet.js?v=20261214-1'));}
   }

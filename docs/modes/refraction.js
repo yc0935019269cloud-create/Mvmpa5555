@@ -139,6 +139,8 @@ const RetinoControl={
 window.RetinoControl=RetinoControl;
 window.Practice2DUI={get game(){return game;},get busy(){return jccBusy;},get chart(){return chart;},set chart(v){chart=v;if(game)renderPatient();},askJCC:askAnimatedJCC,askDuo:askAnimatedDuo,
  // 問答列（ask-bar.js）在點按前先登記問句，字幕會把問句放在回答上方。
- ask(q){pendingQ=String(q||'');},get spoken(){return lastSpoken;},get voice(){return {on:voiceOn,supported:canSpeak};},patientWords};
+ ask(q){pendingQ=String(q||'');},
+ // 問診輪盤（ask-wheel.js）：不合時機的題目只在字幕說明原因，不產生受測者回答。
+ note(t){if(!jccBusy)showTranscript(String(t||''),true);},get spoken(){return lastSpoken;},get voice(){return {on:voiceOn,supported:canSpeak};},patientWords};
 window.addEventListener('beforeunload',store);
 })();
