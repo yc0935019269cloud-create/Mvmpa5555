@@ -1,6 +1,6 @@
 // 2D 驗光頁「遙控練習模式」（2026-12-08）：驗光頁自己當 ACP-8 投影幕主機（配對碼／QR，沿用 remote.js 的 ACP8Link 連線層與協定），
 // 手機開 remote.html?role=remote 換視標。開關關閉時不載入任何額外程式，畫面與回答完全照舊。
-(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261213-2';
+(()=>{'use strict';const $=id=>document.getElementById(id),api=window.Practice2DUI,V='20261214-1';
 const PREF='clinic.2d.remote-practice.on',CODE_KEY='clinic.2d.remote-practice.code',ACP_KEY='clinic.2d.remote-practice.acp',PROG_KEY='clinic.acp8.programs.v1';
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch{}return null;};
 const toggle=$('remote-practice-toggle');let active=false,model=null,host=null,detach=null,libs=null,dock=null,homes=[];
@@ -51,7 +51,7 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
   if(Number.isInteger(m.seq)){const last=seen.get(m.from);if(last!==undefined&&m.seq<=last)return;seen.set(m.from,m.seq);}
   if(m.type==='bye'){peer=null;return status();}
   peer=m.from;peerSeen=now;ack=Number.isInteger(m.seq)?m.seq:null;
-  if(m.type==='press')press(m.key);else if(m.type==='retino')retino(m);else if(m.type==='power'){model.mainPower(m.resetHeld);saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
+  if(m.type==='press')press(m.key);else if(m.type==='retino')retino(m);else if(m.type==='sheet-key'){reply(src,sheetKey(api.game,m));send(state());}else if(m.type==='power'){model.mainPower(m.resetHeld);saveModel();send(state());redraw();}else if(m.type==='begin-programming'){model.beginProgramming();send(state());redraw();}else send(state());
   ack=null;status();}
  if(bc)bc.onmessage=m=>handle(m,null);
  $('rp-allow').onclick=()=>{const c=pending;pending=null;if(c?.open){c.ok=true;c.send({v:VER,type:'token',to:c.from,k:token});c.send(state());}status();};
@@ -64,6 +64,17 @@ function startHost(){const L=ACP8Link,VER=L.version,PEER_TIMEOUT=5000,TOKEN=/^[0
  timers.push(setInterval(status,1000),setInterval(()=>{if(model.idle()){send(state());redraw();}},1000));status();
  const link={code,token,joinURL,get peer(){return peer;},get netState(){return netState;},get connected(){return !!peer&&Date.now()-peerSeen<PEER_TIMEOUT;},press,close(){if(closed)return;send({v:VER,type:'closed'});closed=true;offRetino?.();clearTimeout(rPush);timers.forEach(clearInterval);try{bc?.close();}catch{}net?.close();}};
  globalThis.remotePracticeLink=link;return link;}
+// ---------- 手機紀錄單對答案（2026-12-12）：只回參考值，比對在手機做（phone-sheet-model.js）。練習沒結束時先回 locked，手機確認後才送 force。----------
+// 參考值：淨檢影 = 病例的檢影目標（含自然差異的測量偏移）；Gross = 淨檢影球面 + 工作距離度數；1st MPMVA = 保留淨檢影柱面／軸、球面取與參考終點等價球面；
+// JCC = 參考終點柱面／軸（球面照 1st MPMVA，JCC 不自動補球面）；2nd MPMVA、雙眼平衡、雙眼 MPMVA = 參考終點。VA = 病患戴參考度數（不開針孔）時的 VA。
+const q4=v=>Math.round(v*4)/4;
+function sheetKey(g,m){const VER=ACP8Link.version,base={v:VER,type:'sheet-key',to:m.from};if(!g)return {...base,locked:true,stage:'尚未開始病例'};
+ if(!g.done&&!m.force)return {...base,locked:true,stage:g.def.title};
+ const eyesK={};let ou=0;for(const e of ['OD','OS']){const t=g.truth[e],net=g.hist[e].retTarget,mp1={s:q4(t.s+t.c/2-net.c/2),c:net.c,a:net.a},va=l=>{try{return +g.acuity(e,l,false).toFixed(2);}catch{return null;}};
+  const fin={s:t.s,c:t.c,a:t.c?t.a:180};ou=Math.max(ou,va(fin)||0);
+  eyesK[e]={gross:{rx:{s:+(net.s+g.wdD).toFixed(2),c:net.c,a:net.a}},net:{rx:net,va:va(net)},mp1:{rx:mp1,va:va(mp1)},jcc:{rx:{s:mp1.s,c:t.c,a:fin.a}},mp2:{rx:fin,va:va(fin)},bal:{rx:fin},ou:{rx:fin}};}
+ let dominant=null;try{dominant=typeof g.dominantEye==='function'?g.dominantEye():null;}catch{}
+ return {...base,key:{v:1,seed:g.seed,done:g.done,stage:g.def.title,wdCm:g.wdCm,wdD:g.wdD,dominant,eyes:eyesK,ouVA:ou||null,at:Date.now()}};}
 // ---------- page layout while the mode is on ----------
 function buildPanels(){const link=document.createElement('section');link.id='rp-link';link.className='panel rp-link';
  link.innerHTML='<p class="eyebrow">遙控練習 · 投影幕主機</p><div class="rp-status-row"><span id="rp-lamp" class="link-lamp" aria-hidden="true"></span><span id="rp-text" role="status" aria-live="polite"></span></div><strong id="rp-code"></strong><div id="rp-qr" class="link-qr" hidden></div><p id="rp-hint" class="link-hint"></p><div id="rp-request" class="link-request" hidden><button id="rp-allow" class="primary">允許</button><button id="rp-deny">拒絕</button></div><button id="rp-open-remote">同一台電腦開遙控器視窗</button><button id="rp-qr-toggle" aria-expanded="true">收起 QR</button>';
@@ -87,5 +98,5 @@ addEventListener('pagehide',()=>host?.close());
 // Restored from the back/forward cache: the old link was closed on pagehide, so pair again with the same code.
 addEventListener('pageshow',e=>{if(e.persisted&&active){host?.close();host=startHost();}});
 if(ss(PREF)==='1'){toggle.checked=true;enable();}
-window.RemotePractice={renderChart,get active(){return active;},get model(){return model;},get host(){return host;},enable,disable};
+window.RemotePractice={renderChart,sheetKey,get active(){return active;},get model(){return model;},get host(){return host;},enable,disable};
 })();

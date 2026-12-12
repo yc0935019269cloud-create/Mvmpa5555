@@ -1,0 +1,37 @@
+/* 手機期末考紀錄單（2026-12-12）。只在 remote.html?role=remote 載入；最小化時只剩狀態列上的 #ps-tab（在版面流內，不蓋遙控器）。 */
+.ps-tab{order:2;min-height:36px;padding:4px 9px;border:1px solid #c9a94a;border-radius:8px;background:#3a3216;color:#ffe6a0;font-size:13px;white-space:nowrap;cursor:pointer}
+.ps-tab[aria-expanded="true"]{background:#ffe6a0;color:#1b1607}
+.ps-panel{position:fixed;left:0;right:0;top:48px;bottom:0;z-index:45;display:flex;flex-direction:column;background:var(--bg,#0e1b21);border-top:2px solid #c9a94a;box-shadow:0 -8px 24px #000c;overflow:hidden;color:var(--ink,#e8eee9);font-size:14px}
+.ps-panel[hidden]{display:none}
+.ps-head{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line,#3a4a52)}
+.ps-head strong{font-size:15px;margin-right:auto;white-space:nowrap}
+.ps-head button{min-height:38px;padding:4px 10px;font-size:14px}
+.ps-score{font-size:12px;color:#ffe6a0;white-space:nowrap}
+.ps-note{margin:0;padding:6px 10px;font-size:13px;line-height:1.45;background:#1d2b31}
+.ps-note[hidden]{display:none}.ps-note.bad{background:#4a1d1a;color:#ffd0c8}.ps-note.ok{background:#173a26;color:#c8f5d2}
+.ps-body{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 8px 10px}
+.ps-block{border-bottom:1px solid #ffffff14;padding:6px 0}
+.ps-block h3{margin:2px 0 4px;font-size:14px;color:#ffe6a0;display:flex;gap:8px;align-items:baseline}.ps-block h3 small{font-size:11px;color:var(--muted,#adbdc2);font-weight:400}
+.ps-grid{display:grid;grid-template-columns:30px repeat(3,minmax(0,1fr));gap:4px;align-items:center}
+.ps-grid.ps-va{grid-template-columns:30px repeat(4,minmax(0,1fr))}
+.ps-grid>span:not(.ps-res){font-size:11px;color:var(--muted,#adbdc2);text-align:center}
+.ps-grid>.ps-eye{font-size:13px;color:var(--ink,#e8eee9);font-weight:700}
+.ps-row.ps-one{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;margin-top:4px}
+.ps-lab{font-size:13px;color:#ffe6a0}
+.ps-cell{position:relative;min-height:40px;padding:2px 4px;border:1px solid #5b6d74;border-radius:6px;background:#f6f3e6;color:#13202a;font:600 15px/1.2 ui-monospace,Consolas,monospace;text-align:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ps-cell .ps-ph{display:none;color:#9aa5a8;font-weight:400}.ps-cell.ps-empty .ps-ph{display:inline}
+.ps-cell.ps-active{outline:3px solid #ffcc33;outline-offset:0;background:#fff8d6}
+.ps-cell.ps-ok{border-color:#2f9d58;box-shadow:inset 0 -4px 0 #2f9d58}.ps-cell.ps-near{border-color:#d79c1c;box-shadow:inset 0 -4px 0 #d79c1c}.ps-cell.ps-bad{border-color:#d0463a;box-shadow:inset 0 -4px 0 #d0463a}
+.ps-cell.ps-err{color:#c0392b}
+.ps-res{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;line-height:1.4;padding:0 2px 3px 34px}
+.ps-row .ps-res{padding-left:0}
+.ps-res[hidden]{display:none}
+.ps-res .ps-ref{color:#cfe3ff}.ps-res .ps-ok{color:#7be29b}.ps-res .ps-near{color:#ffc857}.ps-res .ps-bad{color:#ff9a8c}.ps-res .ps-muted{color:var(--muted,#adbdc2)}
+.ps-help{font-size:12px;line-height:1.55;color:var(--muted,#adbdc2);margin:4px 0 8px}
+.ps-danger{min-height:40px;border-color:#a44;color:#ffb4a8}
+.ps-keys{flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px 6px calc(6px + env(safe-area-inset-bottom));background:#0a1418;border-top:1px solid var(--line,#3a4a52)}
+.ps-keys-title{grid-column:1/-1;display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted,#adbdc2);white-space:nowrap;overflow:hidden}
+.ps-keys-title b{color:#ffe6a0;font-weight:600;overflow:hidden;text-overflow:ellipsis}.ps-cur{font:600 14px ui-monospace,monospace;color:#fff;margin-left:auto}
+.ps-keys button{min-height:44px;padding:0 2px;font-size:17px;border-radius:7px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.ps-keys button[data-a="next"]{background:#2d4a2f;border-color:#5a9a5e}
+@media(max-height:620px){.ps-keys button{min-height:38px;font-size:15px}.ps-cell{min-height:34px}}

@@ -1,5 +1,11 @@
 # 工作紀錄
 
+## 2026-12-12 手機期末考紀錄單（分支 feat/phone-sheet）
+
+- 新增 `docs/modes/phone-sheet-model.js`／`phone-sheet.js`／`phone-sheet.css`（只在 `remote.html?role=remote` 由 remote.js 載入）；`remote.js` 協定加 `sheet-key`，`remote-practice.js` 回參考答案。細節與容差見 `Documentation/PRACTICE_MODES.md` 同日段落。
+- 驗收：`.workers/qa/phone-sheet.cjs`（bc 兩頁實連、390×844／390×700 最小化逐鍵命中、填完整紀錄單、重整不掉、對答案），截圖 `E:\主控台\報告\sheet截圖\`。`node tools/verify-phone-sheet.mjs` 33 項。未做 PeerJS 跨裝置／實機手機測試。
+- 投影幕移到儀器頂部：使用者中途取消，已還原。
+
 ## 2026-12-08 2D 稜鏡與雙眼平衡（分支 feat/refraction-prism，未合併）
 
 - 2D 綜合驗光儀病患視野下新增「PRISM · 稜鏡」：左右眼各自 BU／BD 與 BI／BO，每格 1Δ、0–20Δ（模型可到 0.5Δ）。影像往稜鏡頂點位移（BU 往下、BD 往上、BO 往內、BI 往外），每 1Δ 約 10px。雙眼開放時垂直差 ≥3Δ、BI 合計 ≥8Δ 或 BO 合計 ≥20Δ 才分離成兩個影像，未達則融像成單一影像並取兩眼平均位移；單眼開放顯示該眼完整位移。儀器窺孔下方顯示稜鏡標籤與基底方向三角形（窺孔本身被檢影畫布覆蓋）。這是散裝稜鏡，不是 Risley 旋轉稜鏡；暫緩清單的 Risley、R、P、WMV/RMV、內建 ±.50／ADD 仍未做。

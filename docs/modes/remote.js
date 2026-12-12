@@ -46,7 +46,7 @@ globalThis.ACP8Plate=plateSVG;
 // 'retino'（2026-12-08 手機當檢影鏡握把）：{angle?:1–180, x?,y?:-1..1, phase?:'start'|'move'|'end'}，只有 2D 驗光頁遙控練習模式會套用；投影幕頁忽略。 screen -> remote: {v,type:'state',ack,state}|{v,type:'busy',to}|{v,type:'closed'}.
 // The screen owns all state and only accepts whitelisted keys; the transport is swappable (stage 0 uses BroadcastChannel, same browser only).
 const LINK_VERSION=1,LINK_KEYS=new Set([...CHARTS.map(c=>'chart:'+c.id),'open','horizontal','vertical','single','left','right','up','down','rg','program-next','program-prev','program','reset','light']);
-function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='retino'){const n=(v,lo,hi)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi);return n(m.angle,1,180)&&n(m.x,-1,1)&&n(m.y,-1,1)&&(m.y===undefined||m.x!==undefined)&&(m.phase===undefined||['start','move','end'].includes(m.phase));}
+function validCommand(m){if(!m||typeof m!=='object'||m.v!==LINK_VERSION||typeof m.from!=='string'||!m.from||m.from.length>40)return false;if(m.type==='press')return typeof m.key==='string'&&LINK_KEYS.has(m.key);if(m.type==='sheet-key')return m.force===undefined||typeof m.force==='boolean';if(m.type==='retino'){const n=(v,lo,hi)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi);return n(m.angle,1,180)&&n(m.x,-1,1)&&n(m.y,-1,1)&&(m.y===undefined||m.x!==undefined)&&(m.phase===undefined||['start','move','end'].includes(m.phase));}
  if(m.type==='power')return typeof m.resetHeld==='boolean';return ['begin-programming','hello','bye'].includes(m.type);}
 function stateMessage(model,ack=null){return {v:LINK_VERSION,type:'state',ack,state:{chart:model.chart,name:get(model.chart).name,mask:model.mask,row:model.row,col:model.col,rg:model.rg,power:model.power,lamp:model.lamp,program:model.program,step:model.step,steps:model.programs[model.program].length,editing:model.editing,armed:model.armed,message:model.message}};}
 function broadcastTransport(code){if(typeof BroadcastChannel!=='function')return null;const ch=new BroadcastChannel('clinic.acp8.remote.v1.'+code),t={kind:'BroadcastChannel',onmessage:null,send(m){try{ch.postMessage(m);}catch{}},close(){ch.close();}};ch.onmessage=e=>t.onmessage?.(e.data);return t;}
@@ -185,7 +185,7 @@ if(role!=='solo'){
     if(!on&&!busy&&!denied&&!pending&&Date.now()-started>10000&&['dialing','open','closed','loading'].includes(netState))text+=' 若一直連不上：請讓手機和電腦連同一個 Wi-Fi，或改用單機模式。';
     lamp(on,text,!on&&(denied||['service','unsupported','failed','no-screen','direct-failed'].includes(netState)));};
    sendCommand=c=>{const msg={v:LINK_VERSION,from:me,seq:++seq,...c};bc?.send(msg);net?.send(msg);if(!bc&&!net)return status();if(c.type!=='hello'&&c.type!=='retino'){lastSent=seq;sentAt.set(seq,performance.now());status();}};
-   const onMessage=m=>{if(!m||typeof m!=='object'||m.v!==LINK_VERSION)return;
+   const onMessage=m=>{if(!m||typeof m!=='object'||m.v!==LINK_VERSION)return;if(m.type==='sheet-key'&&m.to===me){dispatchEvent(new CustomEvent('acp8:sheet-key',{detail:m}));return;}
     if(m.type==='busy'&&m.to===me)busy=true;
     else if(m.type==='pending'&&m.to===me)pending=true;
     else if(m.type==='denied'&&m.to===me){denied=true;net?.close();net=null;}
@@ -212,9 +212,11 @@ if(role!=='solo'){
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){net?.kick();sendCommand({type:'hello'});wakeUp();}});addEventListener('pointerdown',wakeUp,{once:true});wakeUp();
    addEventListener('pagehide',()=>{sendCommand({type:'bye'});net?.close();});
    setInterval(()=>{if(!denied)sendCommand({type:'hello'});status();},2000);sendCommand({type:'hello'});status();
-   globalThis.remoteLink={role,code,id:me,transport:'BroadcastChannel+PeerJS',send(c){if(c&&c.type==='retino')sendCommand(c);},get state(){return state;},get connected(){return !busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;},get netState(){return netState;},get peerOpen(){return !!net?.open;},get lastRtt(){return lastRtt;},get pending(){return pending;},get hasToken(){return !!token;},get wakeLock(){return !!wake;}};
+   globalThis.remoteLink={role,code,id:me,transport:'BroadcastChannel+PeerJS',send(c){if(c&&(c.type==='retino'||c.type==='sheet-key'))sendCommand(c);},get state(){return state;},get connected(){return !busy&&!denied&&Date.now()-lastState<PEER_TIMEOUT;},get netState(){return netState;},get peerOpen(){return !!net?.open;},get lastRtt(){return lastRtt;},get pending(){return pending;},get hasToken(){return !!token;},get wakeLock(){return !!wake;}};
    // 手機當檢影鏡握把（同一配對，「⋯」選單切換）：另載 retino-handle.js／css，遙控器畫面不變。
    {const l=document.createElement('link');l.rel='stylesheet';l.href='retino-handle.css?v=20261212-3';document.head.append(l);loadLib('retino-handle.js?v=20261212-3');}
+   // 手機期末考紀錄單（2026-12-12）：浮動面板＋自訂小鍵盤，可最小化成狀態列上的小鈕；資料存在手機 localStorage。
+   {const l=document.createElement('link');l.rel='stylesheet';l.href='phone-sheet.css?v=20261214-1';document.head.append(l);loadLib('phone-sheet-model.js?v=20261214-1').then(()=>loadLib('phone-sheet.js?v=20261214-1'));}
   }
  }
 }
