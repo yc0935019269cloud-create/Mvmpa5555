@@ -1,6 +1,8 @@
 // 手機紀錄單＋投影幕位置＋對答案驗收（2026-12-12）。同一 Chromium 兩頁（電腦驗光頁 1366×768＋手機 390 寬），BroadcastChannel 連線。
 // Usage: node phone-sheet.cjs [baseURL] [shotDir]
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const BASE=process.argv[2]||'http://127.0.0.1:9071/modes/',SHOTS=process.argv[3]||'E:/主控台/報告/sheet截圖/';fs.mkdirSync(SHOTS,{recursive:true});
 const out={checks:[],errors:[]};const ok=(name,pass,info)=>{out.checks.push({name,pass:!!pass,info});console.log((pass?'PASS ':'FAIL ')+name+(info!==undefined?' '+JSON.stringify(info):''));};
 (async()=>{const b=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});

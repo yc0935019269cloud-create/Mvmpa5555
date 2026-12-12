@@ -1,6 +1,8 @@
 // 檢影鏡階段四（抽成可外部控制的模組）驗收（2026-12-08）：主控台一行 RetinoControl.set({angle:45}) 就能轉光條，
 // 套筒、輸入框、畫布同步；on() 狀態變了會通知；外部 point 拖過瞳孔中央才算掃描；可收起／拿起、切換眼別；非檢影步驟不接受掃描。
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));const proof=[];
  await page.setViewportSize({width:1366,height:768});
  if(await page.getByRole('button',{name:'新病例',exact:true}).isVisible())await page.getByRole('button',{name:'新病例',exact:true}).click();

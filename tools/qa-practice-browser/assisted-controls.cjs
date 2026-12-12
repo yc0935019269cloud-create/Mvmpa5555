@@ -1,4 +1,6 @@
 async(page)=>{
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1600,height:1100});
  if(await page.locator('#new-case').isVisible())await page.locator('#new-case').click();await page.getByRole('button',{name:'設定完成，開始驗光',exact:true}).click();await page.locator('#va-actions').waitFor({state:'visible'});if(!await page.locator('#va-actions').evaluate(e=>e.open))await page.locator('#va-actions summary').click();
  const proof=[];const state=()=>page.evaluate(()=>({od:refractionGame.lens('OD'),os:refractionGame.lens('OS'),jcc:refractionGame.phoro.jcc,duo:{OD:refractionGame.hist.OD.duo,OS:refractionGame.hist.OS.duo},stage:refractionGame.def.phase,results:refractionGame.assistResults}));

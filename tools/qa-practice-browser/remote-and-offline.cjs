@@ -1,4 +1,6 @@
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:9046/modes/remote.html');await page.setViewportSize({width:1440,height:1100});
  const report=[];const keys=await page.locator('#remote-host [data-key]').count();if(keys!==43)throw Error('Expected 43 physical keys, got '+keys);
  for(let id=1;id<=30;id++){await page.locator(`[data-key="chart:${id}"]`).click();const selected=await page.evaluate(()=>remoteModel.chart);if(selected!==id)throw Error('Chart '+id+' failed');}report.push('All 30 photographed chart keys selected the correct chart');

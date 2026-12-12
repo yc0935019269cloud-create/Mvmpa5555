@@ -2,7 +2,9 @@
 // 全程點畫面按鈕：13 步＋雙眼平衡（VPD）＋雙眼 MPMVA，只靠手機遙控器叫視標；每階段先故意叫錯一次，確認病患照實描述、不算數。
 // Usage: node remote-practice.cjs [refractionURL] [shotDir] [peer|bc]   (peer = two browser processes over PeerJS; bc = two tabs, BroadcastChannel)
 // Needs playwright-core (PW_CORE) and a Chromium (PW_CHROME) if not resolvable.
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=process.argv[3]||'E:/主控台/報告/practice截圖/',MODE=process.argv[4]||'peer';fs.mkdirSync(SHOTS,{recursive:true});
 (async()=>{const t0=Date.now(),report=[],errors=[],browsers=[];const log=s=>{report.push(s);console.log('['+((Date.now()-t0)/1000).toFixed(1)+'s] '+s);};
  const launch=async()=>{const b=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});browsers.push(b);return b;};

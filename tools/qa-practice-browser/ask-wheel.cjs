@@ -2,7 +2,9 @@
 // 不合時機的題灰掉只說明原因；按鈕不蓋住 CYL/AXIS 轉盤、A/P、JCC；390 寬觸控長按（CDP 觸控事件）出輪盤且頁面不捲動；
 // 手機遙控器頁（同瀏覽器 BroadcastChannel 配對）長按輪盤送題到驗光頁並收到回答。
 // Usage: node ask-wheel.cjs [baseURL] [shotDir]   needs playwright-core (PW_CORE) and optionally PW_CHROME.
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const BASE=process.argv[2]||'http://127.0.0.1:9147/modes/',SHOTS=process.argv[3]||'./wheel-shots/';fs.mkdirSync(SHOTS,{recursive:true});
 const proof=[],errors=[];const ok=(c,m)=>{if(!c)throw new Error('FAIL: '+m);proof.push('✓ '+m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

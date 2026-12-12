@@ -1,4 +1,6 @@
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  // 2026-12-08 A：#phase-tools 操作鈕（扣工作距離、霧視、核對 VA、比較鏡片、問紅綠）在 1366×768 不捲動就看得到、點得到；
  // 教學提示（#guidance、#requirements）維持隱藏。13 步全部用畫面按鈕手動完成。
  await page.setViewportSize({width:1366,height:768});const errors=[];page.on('pageerror',e=>errors.push(e.message));const proof=[];

@@ -9,7 +9,7 @@ const ITEMS=[
  ['read','看得到哪一行？',PT+'[data-action="read"]','q','看得到哪一行？'],
  ['sphere','1、2 哪片清楚？',PT+'[data-action="sphere"]','q','第一片、第二片，哪一片比較清楚？'],
  ['duo','紅、綠哪邊清楚？',PT+'[data-action="duo"]','q',''],
- ['jcc','JCC 一或二？','#jcc-question','q','',x=>x.def.phase==='jcc'&&!x.balance],
+ ['jcc','JCC 一或二？','#jcc-question','q','',x=>(x.free||x.def.phase==='jcc')&&!x.balance],
  ['check07','0.7 清不清楚？',BH+'[data-pb="check07"]','q',''],
  ['two','看到兩個嗎？',BH+'[data-pb="two"]','q',''],
  ['compare','上下哪行清楚？',BH+'[data-pb="compare"]','q',''],
@@ -20,8 +20,8 @@ const ITEMS=[
  ['ou-duo','雙眼紅綠？',BH+'[data-pb="ou-duo"]','q',''],
  ['wd',null,PT+'[data-action="wd"]','op'],
  ['fog',null,PT+'[data-action="fog"]','op'],
- ['jcc-place','放入 JCC','#jcc-place','op','',x=>x.def.phase==='jcc'&&!x.balance&&x.phoro.jcc.mode==='off'],
- ['jcc-retract','收回 JCC','#jcc-retract','op','',x=>x.def.phase==='jcc'&&!x.balance&&x.phoro.jcc.mode!=='off'],
+ ['jcc-place','放入 JCC','#jcc-place','op','',x=>(x.free||x.def.phase==='jcc')&&!x.balance&&x.phoro.jcc.mode==='off'],
+ ['jcc-retract','收回 JCC','#jcc-retract','op','',x=>(x.free||x.def.phase==='jcc')&&!x.balance&&x.phoro.jcc.mode!=='off'],
  ['start-vpd','雙眼平衡 · 垂直稜鏡',BH+'[data-pb="start-vpd"]','op'],
  ['start-pdd','雙眼平衡 · 紅綠稜鏡',BH+'[data-pb="start-pdd"]','op'],
  ['bal-open',null,BH+'[data-pb="open"]','op'],
@@ -38,7 +38,7 @@ const ITEMS=[
  ['download',null,PT+'[data-action="record-download"]','op','',x=>!x.balance]];
 const BAL=new Set(['check07','two','compare','rg-top','rg-bottom','ou-read','ou-compare','ou-duo','bal-open','bal-prism','bal-record','bal-remove','ou-fog','ou-minus','ou-plus','ou-record','bal-cancel']);
 const usable=el=>!!el&&!el.disabled&&!el.hidden&&!el.closest('[hidden]');
-function items(){const x=g();if(!x)return [];return ITEMS.filter(([k,,sel,,,cond])=>{if(!!x.balance!==BAL.has(k))return false;if(cond&&!cond(x))return false;return usable(document.querySelector(sel));}).map(([k,label,sel,kind,q])=>({k,label:label||document.querySelector(sel).textContent.trim(),sel,kind,q:q??''}));}
+function items(){const x=g();if(!x)return [];return ITEMS.filter(([k,,sel,,,cond])=>{if(!!x.balance!==BAL.has(k))return false;if(cond&&!cond(x))return false;return usable(document.querySelector(sel));}).map(([k,label,sel,kind,q])=>({k,label:(x.free&&k==='advance'?'下一步（參考）▶':label)||document.querySelector(sel).textContent.trim(),sel,kind,q:q??''}));}
 function render(){const bar=$('ask-bar');if(!bar||!g()||api.busy)return;const list=items(),s=JSON.stringify(list.map(i=>[i.k,i.label]));if(s===sig&&bar.childElementCount)return;sig=s;
  const qs=list.filter(i=>i.kind==='q'),ops=list.filter(i=>i.kind==='op'),btn=i=>`<button type="button" data-ask="${i.k}" class="ask-${i.kind}">${i.label.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}</button>`;
  bar.innerHTML=(qs.length?`<div class="ask-group ask-questions" aria-label="問受測者"><span class="ask-tag">問受測者</span>${qs.map(btn).join('')}</div>`:'')+(ops.length?`<div class="ask-group ask-ops" aria-label="本步操作">${ops.map(btn).join('')}</div>`:'');bar.hidden=!list.length;}

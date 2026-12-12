@@ -2,7 +2,9 @@
 // 在「⋯」選單切到檢影鏡握把：轉套筒 → 電腦光條角度一致；連續滑動 → 電腦光條跟著走、不明顯落後；拖過瞳孔中央才記一次掃描；
 // 切回遙控器後照片按鍵照常可用、一屏不捲動；握把畫面也一屏；全程不出現順／逆動字樣。
 // Usage: node remote-handle.cjs [refractionURL] [shotDir] [bc|peer]   (bc = same browser, BroadcastChannel; peer = two browser processes over PeerJS)
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=process.argv[3]||'E:/主控台/報告/retino24截圖/',MODE=process.argv[4]||'bc';fs.mkdirSync(SHOTS,{recursive:true});
 (async()=>{const t0=Date.now(),report=[],errors=[],browsers=[];const log=s=>{report.push(s);console.log('['+((Date.now()-t0)/1000).toFixed(1)+'s] '+(typeof s==='string'?s:JSON.stringify(s)));};
  const launch=async()=>{const b=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});browsers.push(b);return b;};

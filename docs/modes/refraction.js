@@ -141,6 +141,8 @@ window.Practice2DUI={get game(){return game;},get busy(){return jccBusy;},get ch
  // 問答列（ask-bar.js）在點按前先登記問句，字幕會把問句放在回答上方。
  ask(q){pendingQ=String(q||'');},
  // 問診輪盤（ask-wheel.js）：不合時機的題目只在字幕說明原因，不產生受測者回答。
- note(t){if(!jccBusy)showTranscript(String(t||''),true);},get spoken(){return lastSpoken;},get voice(){return {on:voiceOn,supported:canSpeak};},patientWords};
+ note(t){if(!jccBusy)showTranscript(String(t||''),true);},get spoken(){return lastSpoken;},get voice(){return {on:voiceOn,supported:canSpeak};},patientWords,
+ // 2026-12-12 自由驗光室（free-room.js）：切換模式後重畫本步工具列。
+ refreshPhase(){if(!game)return;lastStage=-1;update();}};
 window.addEventListener('beforeunload',store);
 })();

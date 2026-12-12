@@ -1,4 +1,6 @@
 async (page)=>{
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  // 兩個隨機病例（垂直稜鏡／紅綠稜鏡各一），全程點畫面按鈕，依病患回答調鏡走到雙眼 MPMVA。
  await page.setViewportSize({width:1366,height:900});const out='work/';const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const S=()=>page.evaluate(()=>{const g=refractionGame;return {eye:g.activeEye,phase:g.def.phase,stage:g.stage,lens:g.lens(g.activeEye),ret:{OD:g.trueRx('OD'),OS:g.trueRx('OS')},wd:g.wdD,missing:g.missing(),jcc:g.phoro.jcc,searching:g.jccSearching(),search:g.h.jccFlow?.searchAngle};});

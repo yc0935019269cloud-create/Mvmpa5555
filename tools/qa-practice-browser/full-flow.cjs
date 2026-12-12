@@ -1,4 +1,6 @@
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  await page.setViewportSize({width:1440,height:1100});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));const proof=[];
  if(await page.getByRole('button',{name:'新病例',exact:true}).isVisible())await page.getByRole('button',{name:'新病例',exact:true}).click();await page.getByRole('button',{name:'設定完成，開始驗光',exact:true}).click();

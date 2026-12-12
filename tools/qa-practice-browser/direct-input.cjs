@@ -1,4 +1,6 @@
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  await page.setViewportSize({width:1440,height:1100});if(await page.getByRole('button',{name:'新病例',exact:true}).isVisible())await page.getByRole('button',{name:'新病例',exact:true}).click();await page.getByRole('button',{name:'設定完成，開始驗光',exact:true}).click();const evidence=[];const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const get=()=>page.evaluate(()=>({od:refractionGame.lens('OD'),os:refractionGame.lens('OS'),aux:refractionGame.phoro.OD.aux,occ:refractionGame.phoro.occ.OD,vertex:refractionGame.phoro.vertex,pd:refractionGame.phoro.pd,level:refractionGame.phoro.level}));
  async function point(x,y){await page.locator('#instrument-host .pfsvg svg').waitFor({state:'visible'});const r=await page.evaluate(()=>document.querySelector('#instrument-host .pfsvg svg').getBoundingClientRect().toJSON());return {x:r.x+x*r.width/1000,y:r.y+y*r.height/760};}

@@ -1,6 +1,8 @@
 // Stage 1 acceptance: two independent Chromium processes (separate profiles, no shared BroadcastChannel) paired through the PeerJS public broker.
 // Usage: node remote-peer.cjs [baseURL] [shotDir]   (needs playwright-core; set PW_CORE to its path if not resolvable)
 const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}
 const BASE=(process.argv[2]||'http://127.0.0.1:9046/modes/remote.html'),SHOTS=(process.argv[3]||'E:/主控台/報告/remote1截圖/');
 const fs=require('fs');fs.mkdirSync(SHOTS,{recursive:true});
 (async()=>{

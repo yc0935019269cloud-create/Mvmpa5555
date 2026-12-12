@@ -1,6 +1,8 @@
 // 檢影鏡階段二（操作手感）驗收（2026-12-08）：只點一下畫布不算掃描、拖過瞳孔中央才加一；鍵盤左右鍵可掃；
 // 光條角度統一 1–180（不出現 0）；兩指旋轉可轉光條；眨眼開關；勾選框放大；舊圓形轉輪樣式已清掉；不出現順／逆動字樣。
-// 用法（playwright-cli 風格）：async (page)=>{...}，先開 modes/refraction.html。
+// 用法（playwright-cli 風格）：async (page)=>{
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});...}，先開 modes/refraction.html。
 async (page) => {
  const errors=[];page.on('pageerror',e=>errors.push(e.message));const proof=[];
  await page.setViewportSize({width:1366,height:768});

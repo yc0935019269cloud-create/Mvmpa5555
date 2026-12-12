@@ -5,6 +5,8 @@
 // 手機遙控器頁（remote.html?role=remote）用同一套輪盤；問題經既有配對通道送 {type:'ask',key}，電腦端照同一流程問，回答與灰掉狀態隨 state 回傳。
 // 受測者回答沿用驗光頁的字幕＋語音（Practice2DUI.ask 先登記問句，再呼叫既有的病患模型）。
 // 沒有現成模型的題（Worth 4 dot、近點 NPA／NPC、遮眼確認、固視）給簡單合理的回答並在字幕註明「近似」。
+// 2026-12-12 自由驗光室（free-room.js，預設）：game.free 時 reason() 一律可問（只剩「正在回答上一題」），
+// 原本灰掉的情況改由 freeAnswer() 依目前遮蓋／雙眼開放／稜鏡／JCC／輔助鏡回答；引導模式行為不變。
 (()=>{'use strict';
 const $=id=>document.getElementById(id),eyesName={OD:'右眼 OD',OS:'左眼 OS'};
 // ---------- 題目 ----------
@@ -43,7 +45,7 @@ const usable=el=>!!el&&!el.disabled&&!el.hidden&&!el.closest('[hidden]');
 const press=sel=>{const b=document.querySelector(sel);if(!usable(b))return false;b.click();return true;};
 const mono=g=>{if(g.balance)return '雙眼平衡中：請改用雙眼的題目（或先離開平衡）。';const p=g.def.phase;if(p==='ret'||p==='wd')return '檢影／扣工作距離時還不做主觀問答。';return '';};
 // 回傳 '' 表示可以問；否則是灰掉的原因（不是受測者的回答）
-function reason(k,g=game()){if(!g)return '請先開始病例。';if(api()?.busy)return '受測者正在回答上一題。';const B=g.balance,p=g.def.phase;
+function reason(k,g=game()){if(!g)return '請先開始病例。';if(api()?.busy)return '受測者正在回答上一題。';if(g.free)return Q[k]?'':'未知的問題。';const B=g.balance,p=g.def.phase;
  switch(k){
  case 'read':return mono(g);
  case 'fog07':if(B)return B.method==='vpd'?'':'紅綠稜鏡分離法不用 0.7 單行，請問上面／下面紅綠。';return mono(g);
@@ -59,7 +61,32 @@ function reason(k,g=game()){if(!g)return '請先開始病例。';if(api()?.busy)
  case 'worth':case 'cover':case 'npa':case 'npc':return p==='ret'?'檢影時受測者要看遠方，先不做這題。':'';
  case 'fix':return '';}return '未知的問題。';}
 const quote=t=>`病患：「${t}」`;
-function answer(k,g){const e=g.activeEye,l=g.lens(e),blocked=()=>{const b=g.block();if(b){g.say(b);return true;}return false;};
+// 2026-12-12 自由驗光室：題目不再因步驟灰掉，原本「不合時機」的情況改由病患依目前狀態回答（遮蓋、雙眼開放、稜鏡複視、沒放 PH／JCC…）。
+// 回傳 true＝已回答；false＝照原本的回答流程。
+function freeAnswer(k,g){const e=g.activeEye,B=g.balance,P=g.phoro,v=g.viewState?.()||{mode:'mono',images:[]},fmt=x=>x.toFixed(x<.1?2:1);
+ const noBoth=()=>{g.say(quote('兩眼都被遮住，看不到。'));return true;},two=()=>{g.say(quote('看到兩個，影像分開了。'));return true;};
+ const ou=fn=>{if(v.mode==='none')return noBoth();if(v.mode==='diplopia')return two();if(v.mode==='fused'&&!g.hasLoosePrism?.()){fn();return true;}return false;};
+ const otherOpen=!P.occ[e==='OD'?'OS':'OD']&&P[e==='OD'?'OS':'OD'].aux!=='OC'&&P.aperture;
+ switch(k){
+ case 'read':if(B||!otherOpen)return false;return ou(()=>g.ouReadVA());
+ case 'fog07':{if(B)return false;if(!otherOpen)return false;if(v.mode==='none')return noBoth();if(v.mode==='diplopia')return two();const va=g.binocularVA();g.say(quote(va>=.7-1e-9?'看得到，0.7 那一行還讀得出來。':'看不到，0.7 那一行糊掉了，讀不出來。')+`（雙眼開放，目前 VA ${fmt(va)}）`);return true;}
+ case 'pinhole':if(P[e].aux==='PH')return false;{const b=g.block();if(b){g.say(b);return true;}const va=g.acuity(e);g.say(quote('前面沒有小孔，看起來跟剛才一樣。')+`（輔助鏡 ${P[e].aux}，目前 VA ${fmt(va)}）`);return true;}
+ case 'ou-read':if(B)return false;return ou(()=>g.ouReadVA())||(g.readVA(),true);
+ case 'ou-compare':if(B)return false;return ou(()=>g.ouCompare())||(g.compareSphere(),true);
+ case 'ou-duo':if(B)return false;return ou(()=>g.ouAskDuo())||(press(PT+'[data-action="duo"]')||api().askDuo(e),true);
+ case 'duo':if(B){answer('ou-duo',g);return true;}return false;
+ case 'rg-top':case 'rg-bottom':{if(B?.method==='pdd')return false;if(v.mode==='none')return noBoth();if(v.mode!=='diplopia'){g.say(quote('只看到一組，沒有上下兩組。'));return true;}
+  const o=g.verticalOrder();if(!o){g.say(quote('左右分開成兩組，沒有上下。'));return true;}const eye=k==='rg-top'?o.top:o.bottom,d=g.effective(eye).M-O().toVec(g.truth[eye]).M;
+  g.say(quote(d>.13?'紅色那邊比較清楚。':d<-.13?'綠色那邊比較清楚。':'兩邊差不多清楚。')+`（${k==='rg-top'?'上面':'下面'}那組屬於${eyesName[eye]}）`);return true;}
+ case 'jcc':if(B||P.jcc.mode==='off'){g.say(quote('前面沒有翻轉的鏡片，看不出第一面、第二面。')+'（JCC 未放入）');return true;}return false;
+ case 'two':if(B)return false;g.say(quote(v.mode==='none'?'什麼都看不到。':v.mode==='diplopia'?'看到兩個。':'只有一個。'));return true;
+ case 'check07':{if(B?.method==='vpd')return false;if(v.mode==='none')return noBoth();if(v.mode==='diplopia')return two();const both=v.mode==='fused',b=both?'':g.block();if(b){g.say(b);return true;}const va=both?g.binocularVA():g.acuity(e);
+  g.say(quote(va>=.7-1e-9?'0.7 那一行看得清楚。':'0.7 那一行有點糊，看不清楚。')+`（${both?'雙眼開放':eyesName[e]}，目前 VA ${fmt(va)}）`);return true;}
+ case 'bal-compare':{if(B?.method==='vpd')return false;if(v.mode!=='diplopia'){g.say(quote(v.mode==='none'?'什麼都看不到。':'只看到一行。'));return true;}const o=g.verticalOrder();if(!o){g.say(quote('左右分開成兩行，沒有上下。'));return true;}
+  const a=g.acuity(o.top),b=g.acuity(o.bottom);g.say(quote(a>b+1e-9?'上面那行比較清楚。':b>a+1e-9?'下面那行比較清楚。':'上下差不多清楚。')+`（上：${eyesName[o.top]} VA ${fmt(a)}；下：${eyesName[o.bottom]} VA ${fmt(b)}）`);return true;}}
+ return false;}
+const O=()=>window.ClinicLegacy;
+function answer(k,g){if(g.free&&freeAnswer(k,g))return;const e=g.activeEye,l=g.lens(e),blocked=()=>{const b=g.block();if(b){g.say(b);return true;}return false;};
  const fmt=v=>v.toFixed(v<.1?2:1);
  switch(k){
  case 'read':return g.readVA();

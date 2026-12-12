@@ -2,7 +2,9 @@
 // 鏡片仍用儀器上的旋鈕（這裡以模型的 stepSph／stepCyl／stepAxis 代替拖曳），JCC 放入用問答列。
 // 另查：字幕在儀器上方、問答列在儀器下方且不蓋住旋鈕、語音（zh-TW）只唸病患的話、開關記住、遙控練習起始 K 與選 E 後的回答、390px 不跑版。
 // Usage: node ask-bar.cjs [refractionURL] [shotDir]   needs playwright-core (PW_CORE) and optionally PW_CHROME.
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const URL0=process.argv[2]||'http://127.0.0.1:9046/modes/refraction.html',SHOTS=process.argv[3]||'./ask-shots/';fs.mkdirSync(SHOTS,{recursive:true});
 (async()=>{const b=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});const proof=[],errors=[];let ok=false;
  const ctx=await b.newContext({viewport:{width:1366,height:768}});

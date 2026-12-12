@@ -1,7 +1,9 @@
 // 手機遙控器一屏驗收（2026-12-08）：?role=remote 在 390×844 與 390×700（iPhone 實際可視高度）整支按鍵區不用捲動；
 // 量 43 鍵熱區尺寸、頁首／主電源／改用單機收進「⋯」、按鍵回饋、斷線時提示重按、重新連線後提示。投影幕走同瀏覽器 BroadcastChannel。
 // Usage: node remote-phonefit.cjs [remoteURL] [shotDir]   (PW_CORE / PW_CHROME as in remote-peer.cjs)
-const {chromium}=require(process.env.PW_CORE||'playwright-core');const fs=require('fs');
+const {chromium}=require(process.env.PW_CORE||'playwright-core');
+// 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+{const _l=chromium.launch.bind(chromium);chromium.launch=async o=>{const b=await _l(o),nc=b.newContext.bind(b);b.newContext=async(...a)=>{const c=await nc(...a);await c.addInitScript(()=>{try{localStorage.setItem('clinic.2d.exam-mode.v1','guided');}catch{}});return c;};return b;};}const fs=require('fs');
 const BASE=process.argv[2]||'http://127.0.0.1:9046/modes/remote.html',SHOTS=process.argv[3]||'E:/主控台/報告/phonefit截圖/',CODE='604213';fs.mkdirSync(SHOTS,{recursive:true});
 (async()=>{const report=[],errors=[],out={sizes:{}};const log=s=>{report.push(s);console.log(s);};
  const b=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});

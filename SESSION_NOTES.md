@@ -1,5 +1,10 @@
 # 工作紀錄
 
+## 2026-12-12 自由驗光室模式（分支 feat/free-exam-room）
+
+- 新增 `docs/modes/free-room.js`（頁首模式切換、`game.free` 模型修補、自由模式工具列）；`ask-wheel.js` 加 free 分支與 `freeAnswer()`；`ask-bar.js` JCC 鈕在 free 不限 JCC 步；`refraction.js` 加 `Practice2DUI.refreshPhase()`。細節見 `Documentation/PRACTICE_MODES.md` 同日段落。升版 `?v=20261215-1`。
+- 既有 `tools/qa-practice-browser/*.cjs` 是照引導模式寫的：launch 型腳本以 `addInitScript` 設 `clinic.2d.exam-mode.v1=guided`，page 型腳本開頭 `ExamMode.set('guided')`，斷言未改。新增 `free-room.cjs`。
+
 ## 2026-12-12 手機期末考紀錄單（分支 feat/phone-sheet）
 
 - 新增 `docs/modes/phone-sheet-model.js`／`phone-sheet.js`／`phone-sheet.css`（只在 `remote.html?role=remote` 由 remote.js 載入）；`remote.js` 協定加 `sheet-key`，`remote-practice.js` 回參考答案。細節與容差見 `Documentation/PRACTICE_MODES.md` 同日段落。

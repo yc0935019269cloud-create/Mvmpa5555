@@ -1,4 +1,6 @@
 async (page) => {
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  // Stage 0: ?role=screen + ?role=remote in two windows of one browser, linked through BroadcastChannel.
  const BASE='http://127.0.0.1:9046/modes/remote.html',SHOTS='E:/主控台/報告/remote0截圖/',CODE='482913';
  const report=[],errors=[];const ctx=page.context();page.on('pageerror',e=>errors.push('solo/screen: '+e.message));

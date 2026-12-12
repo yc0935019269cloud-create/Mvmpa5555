@@ -1,4 +1,6 @@
 async(page)=>{
+  // 2026-12-12 自由驗光室上線後預設為自由模式；本腳本驗的是引導模式，開頁前先選定引導（不改任何斷言）。
+  await page.evaluate(()=>window.ExamMode?.set('guided')).catch(()=>{});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1600,height:1100});if(await page.locator('#new-case').isVisible())await page.locator('#new-case').click();await page.getByRole('button',{name:'設定完成，開始驗光',exact:true}).click();
  const evidence=[];for(const eye of ['OD','OS']){await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.locator(`#instrument-host [data-k="axisring"][data-e="${eye}"]`).scrollIntoViewIfNeeded();const centre=eye==='OD'?295:705;
  async function point(degrees){return page.evaluate(({x,degrees})=>{const svg=document.querySelector('#instrument-host svg'),p=svg.createSVGPoint(),a=degrees*Math.PI/180;p.x=x+Math.cos(a)*68;p.y=652-Math.sin(a)*68;const v=p.matrixTransform(svg.getScreenCTM());return {x:v.x,y:v.y};},{x:centre,degrees});}
