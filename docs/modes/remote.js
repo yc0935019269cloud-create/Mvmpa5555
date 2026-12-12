@@ -218,7 +218,7 @@ if(role!=='solo'){
    // 問診輪盤（2026-12-12）：遙控器照片下方一排類別按鈕，長按出輪盤；只在連上 2D 驗光頁（state 帶 ask）時出現。
    {const l=document.createElement('link');l.rel='stylesheet';l.href='ask-wheel.css?v=20261214-1';document.head.append(l);loadLib('ask-wheel.js?v=20261214-1');}
    // 手機期末考紀錄單（2026-12-12）：浮動面板＋自訂小鍵盤，可最小化成狀態列上的小鈕；資料存在手機 localStorage。
-   {const l=document.createElement('link');l.rel='stylesheet';l.href='phone-sheet.css?v=20261214-1';document.head.append(l);loadLib('phone-sheet-model.js?v=20261214-1').then(()=>loadLib('phone-sheet.js?v=20261214-1'));}
+   {const l=document.createElement('link');l.rel='stylesheet';l.href='phone-sheet.css?v=20261214-2';document.head.append(l);loadLib('phone-sheet-model.js?v=20261214-2').then(()=>loadLib('phone-sheet.js?v=20261214-2'));}
   }
  }
 }
